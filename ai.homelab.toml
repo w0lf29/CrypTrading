@@ -1,0 +1,17 @@
+# La phase 2 a déjà examiné janvier à septembre 2026.
+# La seconde fenêtre utilise les bougies collectées ensuite.
+recent_start = 2026-11-26
+recent_end = 2026-12-16
+# Marge minimale après coûts estimés, en points de pourcentage
+min_edge_pct = 0.10
+
+[news]
+provider = "openrouter"
+models.openrouter = "google/gemma-4-26b-a4b-it:free"
+feeds = [
+    "https://decrypt.co/feed",
+    "https://blog.kraken.com/feed",
+]
+poll_seconds = 600
+max_age_seconds = 3000
+window_seconds = 21600

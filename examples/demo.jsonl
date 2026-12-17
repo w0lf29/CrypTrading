@@ -1,0 +1,5 @@
+{"markets":{"BTC/EUR":["0.00006","0.45","0.00000001","0.1"],"ETH/EUR":["0.002","0.45","0.00000001","0.01"]}}
+{"ts":1767225600,"quotes":{"BTC/EUR":[80000,80010],"ETH/EUR":[3000,3001]},"orders":{"BTC/EUR":"achat","ETH/EUR":"achat"}}
+{"ts":1767225660,"quotes":{"BTC/EUR":[81000,81010],"ETH/EUR":[3050,3051]},"orders":{"BTC/EUR":"achat"}}
+{"ts":1767225720,"quotes":{"BTC/EUR":[82000,82010],"ETH/EUR":[3100,3101]},"orders":{"BTC/EUR":"vente"}}
+{"ts":1767225780,"quotes":{"BTC/EUR":[82000,82010],"ETH/EUR":[2870,2871]}}

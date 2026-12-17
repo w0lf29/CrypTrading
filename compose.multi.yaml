@@ -1,0 +1,22 @@
+services:
+  multidevises:
+    image: cryptrading:homelab
+    command: ["python", "-m", "cryptrading.multi"]
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 60s
+    environment:
+      OPENBLAS_NUM_THREADS: "1"
+    volumes:
+      - simulation:/app/data
+      - ./data/multi-prep:/seed/multi:ro
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

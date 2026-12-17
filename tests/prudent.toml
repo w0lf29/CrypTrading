@@ -1,0 +1,11 @@
+capital = 1000
+profile = "prudent"
+stop_pct = 4
+fee_pct = 0.40
+slippage_pct = 0.10
+max_spread_pct = 0.30
+max_age_seconds = 30
+
+[limits]
+max_eur = 1000
+asset_pct = 20

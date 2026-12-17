@@ -1,0 +1,13 @@
+# Bornes UTC, dates de fin exclues. Paramètres fixés avant le test final.
+start = 2022-01-01
+split = 2026-01-01
+end = 2026-10-01
+spread_pct = 0.05
+# Écart et glissement multipliés, barème de frais inchangé.
+stress_factor = 2
+
+# Contraintes spot relevées en phase 1, appliquées uniformément à l'historique.
+# Quantité minimale, coût minimal en euros, pas de quantité, pas de prix.
+[markets]
+"BTC/EUR" = ["0.00006", "0.45", "0.00000001", "0.1"]
+"ETH/EUR" = ["0.002", "0.45", "0.00000001", "0.01"]

@@ -1,0 +1,19 @@
+# Montants en EUR. Les pourcentages sont exprimés en points (1 = 1 %).
+capital = 1000
+profile = "prudent"
+stop_pct = 4
+# Hypothèses de simulation par côté, à ajuster selon les conditions étudiées.
+fee_pct = 0.40
+slippage_pct = 0.10
+max_spread_pct = 0.30
+max_age_seconds = 30
+
+[limits]
+max_eur = 1000
+asset_pct = 20
+# Surcharges possibles du profil sélectionné
+# trade_pct = 0.25
+# total_risk_pct = 0.50
+# exposure_pct = 20
+# daily_pct = 1
+# drawdown_pct = 5

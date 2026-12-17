@@ -1,0 +1,10 @@
+# Surcharge réservée au tableau de bord. Conserver le port de boucle locale pour SSH.
+services:
+  dashboard:
+    image: cryptrading:dashboard-npm
+    environment:
+      CRYPTRADING_PROXY_IP: "${NPM_IP:?Adresse IPv4 du reverse proxy requise}"
+      CRYPTRADING_PROXY_ORIGIN: "${NPM_ORIGIN:?Origine externe requise}"
+      CRYPTRADING_DOCKER_GATEWAY: "${DASHBOARD_GATEWAY:?Passerelle Docker requise}"
+    ports:
+      - "${DASHBOARD_LAN_IP:?Adresse IPv4 du LXC requise}:8766:8766"

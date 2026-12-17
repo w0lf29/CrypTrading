@@ -1,0 +1,8 @@
+services:
+  dashboard:
+    secrets: [x_bearer_token]
+  campaign:
+    secrets: [x_bearer_token]
+secrets:
+  x_bearer_token:
+    file: ./secrets/x_bearer_token
