@@ -1,4 +1,4 @@
-FROM freqtradeorg/freqtrade:2026.11@sha256:ee69075f99d261fb16f8c2ff5f39d1bdc38b3ef0f648ac135fa0d3505fbafc71
+FROM freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
 USER root
 RUN install -d -o ftuser -g ftuser /report
 COPY cryptrading/strategy.py /opt/ct/signals.py
