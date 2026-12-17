@@ -6,12 +6,12 @@ COPY dashboard/ ./
 COPY docs/*.md ../docs/
 RUN npm run build
 
-FROM python:3.13-slim-bookworm AS deps
+FROM python:3.15-slim-bookworm AS deps
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN pip install --no-cache-dir uv==0.11.7 && uv sync --frozen --no-dev --no-install-project --no-cache
 
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     CRYPTRADING_ROUTER_DIR=/app/data/router
