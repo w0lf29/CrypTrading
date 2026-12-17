@@ -12,7 +12,7 @@ uv sync --frozen
 
 ## Préparer le tableau de bord
 
-Le tableau de bord démarre sans données. Pour utiliser le duo BTC + ETH en EUR ou démarrer les campagnes Docker, prépare le modèle statistique et les cours sur la machine de ton choix. Exécute les trois premières commandes avant de lancer Docker. La quatrième lance le serveur natif uniquement.
+Pour une [installation Docker simple](docker.md), la préparation est automatique. En mode natif, le tableau de bord démarre sans données. Pour utiliser le duo BTC + ETH en EUR en mode natif ou démarrer les campagnes Docker, prépare le modèle statistique et les cours sur la machine de ton choix. Exécute les trois premières commandes avant de lancer Docker. La quatrième lance le serveur natif uniquement.
 
 Pour un panier personnalisé ou le duo USD sur le serveur natif, le formulaire prépare les données récentes directement auprès de Kraken. Il faut une connexion réseau et suffisamment d’observations pour entraîner le modèle.
 
@@ -23,7 +23,7 @@ Pour un panier personnalisé ou le duo USD sur le serveur natif, le formulaire p
 .venv/bin/python -m cryptrading dashboard
 ```
 
-Ouvrir [le tableau de bord local](http://127.0.0.1:8765/). Dans Sessions, choisir Nouvelle session puis Démarrer. Le serveur natif utilise par défaut Ollama sur le port 11434. Installer le modèle configuré dans ai.toml ou adapter son nom avant la création. Pour un serveur sans GPU, suivre [la procédure Docker avec OpenRouter](docker.md) après les trois commandes de préparation des données.
+Ouvrir [le tableau de bord local](http://127.0.0.1:8765/). Dans Sessions, choisir Nouvelle session puis Démarrer. Le serveur natif utilise par défaut Ollama sur le port 11434. Installer le modèle configuré dans ai.toml ou adapter son nom avant la création. Pour un serveur sans GPU, suivre [la procédure Docker avec OpenRouter](docker.md).
 
 Le tableau de bord permet de piloter les simulations et les fournisseurs partagés. Il ne gère pas de comptes individuels. Réserver son accès aux administrateurs de confiance. Les fournisseurs externes reçoivent les titres publics à classer. Les options payantes peuvent engendrer des frais.
 

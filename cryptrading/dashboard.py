@@ -31,7 +31,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import insights, sources as registry, bridge, feeds, multi, monitor, news, openai_provider, openrouter_provider
+from . import notifications, insights, sources as registry, bridge, feeds, multi, monitor, news, openai_provider, openrouter_provider
 from . import universe as baskets
 from .monitor import read_db
 from .engine import PAIRS, PROFILES, Settings, encode
@@ -41,7 +41,7 @@ from .report_language import english_report
 from .strategy import STRATEGIES
 from .tailnet import Tailnet
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 STATIC = Path(__file__).with_name("static")
 Strategy = Literal["cassure", "croisement"]
 PROXY_CLIENT_NETWORKS = tuple(map(ip_network, (
@@ -128,7 +128,7 @@ class SourceEdit(BaseModel):
 
 class Command(BaseModel):
     key: str
-    action: Literal["start", "stop", "pause", "resume"]
+    action: Literal["start", "stop", "pause", "resume", "archive", "restore"]
 
 
 def portfolio(path, name):
@@ -182,6 +182,7 @@ class Control:
         self.guard = RLock()
         self.processes = {}
         self.jobs = {}
+        self.failed_resume = set()
 
     def sessions(self):
         found = {}
@@ -299,11 +300,12 @@ class Control:
 
     def state(self, key):
         folders = self.sessions()
-        sessions = sorted(folders, key=lambda k: (not active(folders[k]),
+        archived = sorted(k for k,f in folders.items() if (f/"archive").exists())
+        sessions = sorted(folders.keys() - set(archived), key=lambda k: (not active(folders[k]),
                           -(folders[k] / "référence.sqlite3").stat().st_mtime))
-        if not key:
+        if not key or key in archived:
             key = sessions[0] if sessions else ""
-            if key == "multidevises/croisement" and "phase5/croisement" in folders:
+            if key == "multidevises/croisement" and "phase5/croisement" in sessions:
                 key = "phase5/croisement"
         folder = self.selected(key) if key else None
         portfolios = [portfolio(folder / f"{name}.sqlite3", name) for name in VARIANTS] if folder else []
@@ -315,13 +317,12 @@ class Control:
         mode = modes.get(key, "duo")
         universe = multi.universe(folder) if folder and (folder/"selection.json").exists() else None
         options = Options.load(folder / "ai.toml") if folder and (folder / "ai.toml").is_file() else self.options
-        if folder:
-            options = feeds.effective(options, folder)
+        options = feeds.effective(options, folder or self.root)
         running = self.running(key)
         quotes = {}
         if folder and (folder / "quotes.json").exists():
             quotes = json.loads((folder / "quotes.json").read_text())
-        error = None
+        error = "Reprise impossible. Vérifie les réglages et relance le suivi." if key in self.failed_resume else None
         if key in self.processes and self.processes[key].poll() not in (0, None):
             error = "Le suivi s’est arrêté. Consulter le fichier suivi.log de la session."
         timing = None
@@ -333,7 +334,7 @@ class Control:
                 timing = monitor.manual_schedule(folder)
                 end = monitor.manual_end(folder)
                 timing.update(end=end,expired=end is not None and now>=end)
-        return dict(version=VERSION, timing=timing, key=key, sessions=sessions, mode=mode, modes=modes,
+        return dict(version=VERSION, archived=archived, timing=timing, key=key, sessions=sessions, mode=mode, modes=modes,
                     names={k:self.display_name(v) for k,v in folders.items()},
                     baskets=baskets_by_key,currency=next(iter(universe or PAIRS)).split("/")[1],
                     multi_available=modes.get("multidevises/croisement") == "multi",
@@ -433,6 +434,8 @@ class Control:
                     shutil.copyfile(seed / file, stage / file)
             if options.provider == "openrouter" and (seed / feeds.MARKER).exists():
                 shutil.copyfile(seed / feeds.MARKER, stage / feeds.MARKER)
+            elif options.provider == "openrouter" and (self.root / feeds.MARKER).exists():
+                shutil.copyfile(self.root / feeds.MARKER, stage / feeds.MARKER)
             with experiment(settings, options, req.strategy, root=self.root,
                             session=stage.parent.name, universe=codes):
                 pass
@@ -468,9 +471,36 @@ class Control:
         self.record(folder,"duration",previous_end=previous,end=end,hours=req.hours)
         return {"ok":True}
 
+    def recover(self):
+        for key, folder in self.sessions().items():
+            marker = folder / "reprise"
+            if not marker.exists() or (folder/"campagne.json").exists():
+                continue
+            try:
+                if (folder/"archive").exists() or monitor.manual_expired(folder, time.time()):
+                    marker.unlink(missing_ok=True)
+                elif not active(folder):
+                    self.command(Command(key=key, action="start"))
+            except (HTTPException, OSError, ValueError, sqlite3.Error):
+                self.failed_resume.add(key)
+
     def command(self, req):
         folder = self.selected(req.key)
         campaign = monitor.status(folder, int(time.time()))
+        archived = folder / "archive"
+        marker = folder / "reprise"
+        if req.action in ("archive", "restore"):
+            if req.action == "archive":
+                if self.running(req.key) or active(folder) or (campaign and not campaign["finished"]):
+                    raise HTTPException(409, "Arrête le suivi avant d’archiver cette session.")
+                marker.unlink(missing_ok=True)
+                archived.touch()
+            else:
+                archived.unlink(missing_ok=True)
+            self.record(folder, req.action)
+            return {"ok": True}
+        if archived.exists():
+            raise HTTPException(409, "Restaure cette session avant de la modifier.")
         if campaign and (req.action == "start" or campaign["finished"]):
             raise HTTPException(409, "Cette campagne ne peut pas être redémarrée manuellement.")
         if req.action == "start":
@@ -495,16 +525,20 @@ class Control:
                 if initial["start"] is None:
                     monitor.write(folder/"duree.json",encode(initial | {"start":int(time.time())}))
                 try:
+                    marker.touch()
                     self.processes[req.key] = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log,
                                                     stderr=subprocess.STDOUT, start_new_session=True)
                 except OSError:
+                    marker.unlink(missing_ok=True)
                     monitor.write(folder/"duree.json",encode(initial))
                     raise
+            self.failed_resume.discard(req.key)
         elif req.action == "stop" and campaign:
             monitor.request_stop(folder)
         elif req.action == "stop":
             if self.running(req.key) != req.key:
                 raise HTTPException(409, "Seul le suivi démarré ici peut être arrêté.")
+            marker.unlink(missing_ok=True)
             self.processes[req.key].send_signal(signal.SIGINT)
         elif req.action == "pause":
             (folder / "pause").touch()
@@ -523,7 +557,12 @@ def make_app(control, port, tailnet=None, *, container=False):
                     await asyncio.to_thread(bridge.refresh, control.root)
                 await asyncio.sleep(25)
         task = asyncio.create_task(monitor_ollama()) if bridge.configured() else None
+        await asyncio.to_thread(control.recover)
+        worker = asyncio.create_task(notifications.run(control))
         yield
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
         if task:
             task.cancel()
             with suppress(asyncio.CancelledError):
@@ -736,6 +775,19 @@ def make_app(control, port, tailnet=None, *, container=False):
             if req.currency=="USD" or req.symbols is not None:
                 return control.schedule(req)
             return control.create(req)
+
+    @app.get("/api/impact")
+    def impact(key: str):
+        return insights.impact(control.selected(key))
+
+    @app.get("/api/notifications")
+    def preferences():
+        return notifications.settings(control.root)
+
+    @app.post("/api/notifications")
+    def configure(req: notifications.Preferences):
+        with control.guard:
+            return notifications.configure(control, req)
 
     @app.post("/api/command")
     def command(req: Command):

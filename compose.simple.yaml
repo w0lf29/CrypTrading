@@ -1,0 +1,30 @@
+name: cryptrading-simple
+services:
+  dashboard:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 2m
+    ports:
+      - "127.0.0.1:8766:8766"
+    volumes:
+      - simulation:/app/data
+      - ./ai.homelab.toml:/app/ai.toml:ro
+    environment:
+      CRYPTRADING_ROUTER_DIR: /app/data/router
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p data/router
+        if [ ! -s data/ai/model.json ]; then
+          python -m scripts.kraken_archive
+          python -m cryptrading ai-train
+        fi
+        if [ ! -s data/history/XBTEUR_60.parquet ] || [ ! -s data/history/ETHEUR_60.parquet ]; then
+          python -m cryptrading history
+        fi
+        python -m scripts.initialize
+        exec python -m cryptrading dashboard --container --port 8766
+volumes:
+  simulation:

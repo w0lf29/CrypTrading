@@ -11,6 +11,7 @@ COPY --from=deps /app/.venv .venv
 COPY cryptrading/ cryptrading/
 COPY examples/demo.jsonl examples/demo.jsonl
 COPY ai.toml config.toml ./
+COPY scripts/kraken_archive.py scripts/initialize.py scripts/
 COPY scripts/container.py /app/container.py
 USER trader
 ENTRYPOINT ["python", "/app/container.py"]

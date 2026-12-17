@@ -1,5 +1,49 @@
 # CrypTrading sur un homelab Linux
 
+## Installation simple pour une nouvelle instance
+
+Depuis la racine des sources, avec Docker Compose v2, lance la commande suivante.
+
+```sh
+docker compose -f compose.simple.yaml up -d --build
+docker compose -f compose.simple.yaml logs -f dashboard
+```
+
+Le premier lancement télécharge les archives publiques Kraken, entraîne le modèle BTC/ETH en EUR sur CPU et charge les cours récents. Attends que le serveur écoute sur le port 8766. Si la préparation échoue, consulte les journaux et vérifie l’accès sortant à Kraken. Le service réessaie au redémarrage. L’image est construite localement.
+
+Ouvre [le tableau de bord](http://127.0.0.1:8766/) depuis l’hôte. Depuis un autre ordinateur, utilise un tunnel SSH avec `ssh -L 8766:127.0.0.1:8766 utilisateur@serveur` puis ouvre la même adresse. L’accès reste limité à la boucle locale.
+
+1. Dans **Paramètres → Intelligence artificielle**, renseigne une clé OpenRouter. Elle est requise comme solution de secours même avec Ollama. Choisis un modèle et enregistre.
+2. Dans **Sessions**, crée ta première simulation et démarre-la. Le profil de nouvelles couvre 24 actifs. Les autres actifs reçoivent uniquement les alertes générales.
+3. Pour mettre à jour le service, relance la première commande après mise à jour des sources. Le volume `cryptrading-simple_simulation` contient les réglages, les clés, les cours et les portefeuilles. Sauvegarde-le et évite `down -v`.
+
+Cette installation démarre uniquement le tableau de bord et les sessions que tu y lances. Elle utilise un volume distinct des campagnes décrites plus bas. Sur une installation existante, conserve tes fichiers Compose habituels.
+
+## Notifications facultatives
+
+Crée un fichier privé `destinations.json` avec uniquement les services souhaités. Les adresses et jetons restent sur le serveur. Exemple à adapter localement et à conserver hors du dépôt.
+
+```json
+{
+  "telegram": {"token": "JETON_DU_BOT", "chat_id": "IDENTIFIANT"},
+  "discord": {"url": "https://discord.com/api/webhooks/IDENTIFIANT/JETON"},
+  "ntfy": {"url": "https://ntfy.example.org/sujet", "token": "JETON"},
+  "gotify": {"url": "https://gotify.example.org/message", "token": "JETON_APPLICATION"}
+}
+```
+
+Le jeton ntfy est facultatif. Utilise une destination privée. Les envois contiennent le nom de la simulation et, selon la catégorie, la variante, la paire, la quantité et le prix, le texte de l’incident ou la date du bilan. Pour Telegram, ouvre d’abord une conversation avec le bot.
+
+Sur l’installation simple, depuis le dossier des sources, copie le fichier dans le volume. Adapte le chemin du fichier privé. Pour les campagnes, retire `-f compose.simple.yaml` afin d’utiliser ta configuration existante. En mode natif, utilise directement `data/ai/destinations.json`.
+
+```sh
+docker compose -f compose.simple.yaml exec -T dashboard sh -ec 'umask 077; cat > data/ai/destinations.json' < ~/destinations.json
+```
+
+Ouvre **Paramètres → Notifications**, choisis une destination et les catégories à transmettre. Les notifications sont désactivées par défaut. Chaque enregistrement repart des événements suivants. Les transactions concernent toutes les sessions visibles. Seules les campagnes produisent des incidents de supervision et des bilans clôturés. Le service traite un message toutes les dix secondes et réessaie en cas d’échec. Une interruption après réception peut entraîner un doublon.
+
+## Campagnes automatiques sur un homelab
+
 Cette configuration crée une campagne fictive indépendante de 30 jours. Le volume
 `cryptrading-homelab_simulation` conserve les cinq portefeuilles et les rapports.
 Préparer les historiques et le modèle selon le [guide d’installation](installation.md) avant de démarrer. Aucun GPU n’est requis. Les fichiers de configuration ci-dessous s’utilisent depuis la racine du projet.
@@ -81,7 +125,7 @@ pas le suivi. L’interface de commande reste liée à la boucle locale du serve
   Pour arrêter les conteneurs en conservant les données, utiliser
   `cryptrading_compose down` sans `-v`. Pour reprendre avant l’échéance, utiliser `cryptrading_compose up -d dashboard campaign`.
 
-Le volume reçoit le modèle et les historiques manquants au premier lancement. Sauvegarder le volume à froid, .env et les secrets séparément. Éviter down -v qui efface les données. Avant de mettre à jour le tableau de bord, arrêter proprement les sessions manuelles puis les relancer. Utiliser `docker compose up -d --build --no-deps dashboard` pour laisser les campagnes tourner. Les services de suivi en cours gardent leur ancienne image. Pour mettre leur code à jour, planifier une courte interruption, reconstruire l’image avec `docker compose --profile campaign build campaign` puis recréer les services déjà utilisés avec `docker compose --profile campaign up -d --no-deps --force-recreate campaign multidevises`. Omettre `multidevises` si ce service est absent. Vérifier les journaux et la reprise des cotations.
+Le volume reçoit le modèle et les historiques manquants au premier lancement. Sauvegarder le volume à froid, .env et les secrets séparément. Éviter down -v qui efface les données. Depuis la version 0.7, les suivis démarrés via le tableau de bord reprennent automatiquement après sa mise à jour si leur durée le permet. Vérifie leur état après le redémarrage. Utiliser `docker compose up -d --build --no-deps dashboard` pour laisser les campagnes tourner. Les services de suivi en cours gardent leur ancienne image. Pour mettre leur code à jour, planifier une courte interruption, reconstruire l’image avec `docker compose --profile campaign build campaign` puis recréer les services déjà utilisés avec `docker compose --profile campaign up -d --no-deps --force-recreate campaign multidevises`. Omettre `multidevises` si ce service est absent. Vérifier les journaux et la reprise des cotations.
 
 ## Ajouter la campagne Multicrypto
 

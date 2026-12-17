@@ -129,3 +129,45 @@ def alerts(control,key):
                 groups[provider,source].append(mean(returns))
     return [dict(model=k[0],url=k[1],count=len(v),down=sum(x<0 for x in v),change=mean(v))
             for k,v in groups.items()]
+
+
+def impact(folder):
+    """Match vetoes to completed reference trades on the same pair and UTC hour."""
+    from collections import Counter
+    from .experiment import closed_trades
+
+    results = []
+    for name in VARIANTS:
+        with read_db(folder / f"{name}.sqlite3") as db:
+            if name == "référence":
+                trades = closed_trades(db.execute(
+                    "SELECT ts,pair,action,reason,qty,price,fee FROM journal ORDER BY id"))
+                baseline = {(ts // 3600, pair): value for (ts, pair), value in trades.items()}
+            reasons = Counter()
+            matched = []
+            vetoes = 0
+            for hour, detail in db.execute("SELECT hour,detail FROM decisions"):
+                for pair, row in json.loads(detail).items():
+                    reason = row.get("blocked")
+                    if reason:
+                        reasons["alerte négative" if reason.startswith("alerte négative") else reason] += 1
+                        if reason != "pause manuelle":
+                            vetoes += 1
+                            gain = baseline.get((hour // 3600, pair))
+                            if gain is not None:
+                                matched.append(gain)
+                    elif row.get("unavailable"):
+                        reasons["données indisponibles"] += 1
+                    elif row.get("forwarded") == "achat":
+                        reasons["achat transmis"] += 1
+                    elif row.get("signal") == "achat":
+                        reasons["position déjà ouverte"] += 1
+                    else:
+                        reasons["sans signal d’achat"] += 1
+            refusals = dict(db.execute(
+                "SELECT reason,count(*) FROM journal WHERE action='refus' GROUP BY reason"))
+            results.append(dict(name=name, reasons=dict(reasons.most_common()), refusals=refusals,
+                                vetoes=vetoes, matched=len(matched),
+                                missed=sum(v for v in matched if v > 0),
+                                avoided=-sum(v for v in matched if v < 0)))
+    return results

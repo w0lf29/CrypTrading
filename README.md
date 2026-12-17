@@ -6,6 +6,10 @@ CrypTrading simule des portefeuilles sur les marchés publics de Kraken. Chaque 
 
 *L’Atlas des cours, en mode clair sur ordinateur. Les captures utilisent des données fictives.*
 
+## Docker sans GPU
+
+Depuis les sources, lance `docker compose -f compose.simple.yaml up -d --build`. La préparation des données Kraken et du modèle est automatique. Consulte le [guide Docker](docs/docker.md) pour configurer OpenRouter et démarrer ta première simulation.
+
 ## Démarrage rapide
 
 Sur macOS ou Linux, installe [uv](https://docs.astral.sh/uv/getting-started/installation/). Le projet utilise Python 3.12 à 3.14.

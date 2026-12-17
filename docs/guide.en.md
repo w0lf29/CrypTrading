@@ -52,7 +52,13 @@ In the header, **Pause purchases** blocks entries for all five portfolios. Quote
 
 **Stop tracking** is under Settings → Sessions and risk in the selected session panel. Check the name before confirming. Tracking ends without selling positions. History remains available.
 
-**Manual sessions** can restart using Start. Check them after server restarts. Manage command-line trackers from their terminal.
+**Sessions.** Open a row’s settings to duplicate its markets, risk settings and total duration with a fresh balance and no positions. Archive inactive sessions or finished campaigns. Restore them from Archives without restarting tracking.
+
+**AI agents.** Expand a portfolio under Purchase decisions for hourly counts per pair. Submitted buys may still fail risk checks. Execution rejections include sales. Each filter veto is matched to a closed reference trade entered in the same UTC hour on the same pair. Manual pauses are excluded. Avoided losses and missed gains use reference sizes after fees. Different exposures and timing limit the estimate.
+
+**Notifications.** Configure destinations on the server using the [Docker guide](docker.md), then enable a channel and event categories in Settings. Delivery is off by default.
+
+**Manual sessions** can restart using Start. Tracking started from the dashboard since version 0.7 resumes on server restart unless stopped or expired. Downtime counts and paused purchases stay paused. Manage command-line trackers from their terminal.
 
 **Automatic campaigns** resume after service restarts until their deadline. Interruptions count towards the selected duration. Ending a campaign from settings is permanent. Create another session to start again.
 

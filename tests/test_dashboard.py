@@ -406,3 +406,78 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(resp.status_code,422)
             self.assertNotIn(payload["key"],resp.text)
             self.assertFalse(provider.public_settings("other")["paid"])
+
+    @patch("cryptrading.dashboard.subprocess.Popen")
+    async def test_restart_pause_stop_and_archive(self, popen):
+        await self.create()
+        popen.return_value.poll.return_value = None
+        await self.command("pause")
+        await self.command("start")
+        self.assertEqual((await self.command("archive")).status_code, 409)
+        self.control.processes.clear()
+        self.control.recover()
+        self.assertEqual(popen.call_count, 2)
+        self.assertTrue((self.root / "test/cassure/pause").exists())
+        await self.command("stop")
+        self.control.processes.clear()
+        self.control.recover()
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual((await self.command("archive")).status_code, 200)
+        state = self.control.state("test/cassure")
+        self.assertEqual(state["sessions"], [])
+        self.assertEqual(state["archived"], ["test/cassure"])
+        self.assertEqual((await self.command("start")).status_code, 409)
+        await self.command("restore")
+        self.assertEqual(self.control.state("")["key"], "test/cassure")
+        self.assertEqual(popen.call_count, 2)
+
+    @patch("cryptrading.dashboard.subprocess.Popen")
+    async def test_no_recovery_after_expiry(self, popen):
+        await self.create()
+        folder = self.root / "test/cassure"
+        (folder / "reprise").touch()
+        monitor.write(folder / "duree.json", json.dumps(dict(start=1, seconds=3600)))
+        self.control.recover()
+        popen.assert_not_called()
+        self.assertFalse((folder / "reprise").exists())
+
+    async def test_impact_matches_only_closed_reference_trades(self):
+        import sqlite3
+        await self.create()
+        folder = self.root / "test/cassure"
+        with closing(sqlite3.connect(folder / "référence.sqlite3")) as db, db:
+            db.executemany("INSERT INTO journal(ts,pair,action,price,qty,fee) VALUES (?,'BTC/EUR',?,?,'1','1')",
+                           [(3601,"achat",100),(3610,"vente",112),(7250,"achat",100),(7260,"vente",95)])
+        with closing(sqlite3.connect(folder / "direction.sqlite3")) as db, db:
+            detail = json.dumps({"BTC/EUR":{"blocked":"probabilité"}, "ETH/EUR":{"blocked":"pause manuelle"}})
+            db.executemany("INSERT INTO decisions(hour,detail) VALUES (?,?)",
+                           [(hour,detail) for hour in (3600,7200,10800)])
+        row = (await self.client.get("/api/impact?key=test/cassure")).json()[1]
+        self.assertEqual((row["matched"],row["vetoes"],row["missed"],row["avoided"]), (2,3,10,7))
+
+    @patch("cryptrading.notifications.send")
+    async def test_notifications_private_and_incremental(self, send):
+        import sqlite3
+        from cryptrading.notifications import poll
+        await self.create()
+        (self.root / "destinations.json").write_text('{"ntfy":{"url":"https://example.org/private-topic"}}')
+        path = self.root / "test/cassure/direction.sqlite3"
+        def trade():
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("INSERT INTO journal(pair,action,qty,price) VALUES ('BTC/EUR','achat','1','10')")
+        trade()
+        poll(self.control)
+        resp = await self.client.post("/api/notifications", json={"channel":"ntfy"}, headers=self.headers)
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("private-topic", resp.text)
+        poll(self.control)
+        send.assert_not_called()
+        trade()
+        send.side_effect = OSError()
+        poll(self.control)
+        self.assertTrue((await self.client.get("/api/notifications")).json()["error"])
+        send.side_effect = None
+        poll(self.control)
+        poll(self.control)
+        self.assertEqual(send.call_count, 2)
+        self.assertIn("BTC/EUR", send.call_args.args[-1])

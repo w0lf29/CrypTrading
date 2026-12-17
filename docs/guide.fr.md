@@ -56,13 +56,19 @@ Un clic sur **Paramètres** ouvre **Général**. Si tu actualises la page, tu re
 
 **Sans session.** Dans Sessions et risque, commence par Nouvelle session. Le formulaire ne modifie aucun portefeuille existant. Une fois la session créée, démarre son suivi pour recevoir les décisions horaires.
 
+**Dupliquer ou archiver.** Dans Sessions, ouvre les paramètres de la ligne. Dupliquer préremplit une nouvelle simulation avec les marchés, la durée totale et les réglages de risque. Modifie le nom puis valide. Le capital repart de sa valeur initiale, sans positions ni historique. Archiver masque une session à l’arrêt ou une campagne terminée. Restaurer dans Archives la rend visible sans démarrer le suivi.
+
+**Décisions d’achat.** Dans Agents IA, ouvre une variante pour compter les décisions par paire et par heure. Un achat transmis peut encore être refusé par le moteur de risque. Les refus à l’exécution incluent les ventes. Pour chaque veto du filtre, la comparaison recherche un achat de la référence sur la même paire et la même heure UTC. Seules les positions revendues sont comptées, frais déduits. Par exemple, 2/5 signifie que deux des cinq veto ont une opération comparable clôturée. Les pertes évitées et gains manqués utilisent la taille de la position de référence. La pause manuelle est exclue. Les écarts de capital, d’exposition et de calendrier limitent cette estimation.
+
+**Notifications.** Choisis une destination dans Paramètres → Notifications après la [configuration côté serveur](docker.md). Aucun envoi par défaut.
+
 ## suivi · Pause et arrêt
 
 Dans l’en-tête, **Suspendre les achats** s’applique aux cinq portefeuilles de la session sélectionnée. Les cours, valorisations, ventes sur signal et stops continuent tant que le suivi reçoit des cours valides. La pause persiste au redémarrage. Reprendre les achats retire seulement cette pause manuelle.
 
 **Arrêter le suivi** se trouve dans Paramètres → Sessions et risque, dans la fiche de la session sélectionnée. Vérifie son nom et confirme. Aucun ordre de vente n’est simulé à cette occasion. L’historique reste consultable.
 
-**Session manuelle.** Le bouton Démarrer permet de reprendre. Après un redémarrage du serveur, vérifie son état et relance-la. Un suivi lancé depuis un terminal se gère depuis ce terminal.
+**Session manuelle.** Le bouton Démarrer permet de reprendre. Un suivi démarré depuis le tableau de bord en version 0.7 ou ultérieure reprend au redémarrage du serveur, sauf arrêt volontaire ou échéance dépassée. Les interruptions comptent dans la durée et les achats suspendus restent suspendus. Un suivi lancé depuis un terminal se gère depuis ce terminal.
 
 **Campagne automatique.** Elle reprend après un redémarrage tant que son échéance n’est pas passée et que son service est actif. Les interruptions comptent dans la durée prévue. L’arrêt demandé depuis les paramètres clôt définitivement la campagne. Crée une autre session pour recommencer.
 

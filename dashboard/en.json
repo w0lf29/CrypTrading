@@ -460,5 +460,11 @@
   "Suspendre les achats conserve les ventes et les stops. L’arrêt coupe la surveillance sans vendre les positions.": "Pausing purchases keeps sales and stops active. Stopping tracking ends monitoring without selling positions.",
   "L’arrêt de cette campagne est définitif.": "Ending this campaign is permanent.",
   "Tu pourras relancer cette session avec Démarrer.": "Use Start to restart this session later.",
-  "Cette campagne alimente aussi les actualités Multicrypto. Sans autre collecte, les achats Actualités et Complet seront bloqués après expiration du filtre.": "This campaign also supplies Multicrypto news. Without another collector, News and Full will block purchases when the filter expires."
+  "Cette campagne alimente aussi les actualités Multicrypto. Sans autre collecte, les achats Actualités et Complet seront bloqués après expiration du filtre.": "This campaign also supplies Multicrypto news. Without another collector, News and Full will block purchases when the filter expires.",
+  "Données indisponibles": "Missing data",
+  "Achat transmis": "Buy submitted",
+  "Sans signal d’achat": "No buy signal",
+  "Pause manuelle": "Manual pause",
+  "Actualités indisponibles": "News unavailable",
+  "Probabilité": "Probability"
 }

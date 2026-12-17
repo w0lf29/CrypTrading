@@ -243,3 +243,14 @@
 @media(max-width:570px){
   .layout .title .simulationStatus {order:3;width:100%}
 }
+
+.impact details {border-top:1px solid var(--edge);padding:14px 0}
+.impact summary {cursor:pointer;font-size:14px;font-weight:550}
+.impact h3 {font-size:14px;margin:18px 0 8px}
+.impact .kv {gap:16px;flex-wrap:wrap}
+.notificationform {display:grid;gap:15px;max-width:640px}
+.notificationform label {display:flex;align-items:center;gap:10px}
+.notificationform input[type=checkbox] {width:17px;height:17px;accent-color:var(--accent)}
+.notificationform button {justify-self:start}
+.sessiontools {display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+.sessiontools button:not(.primary),.notificationform a {color:var(--accent);font-size:14px}

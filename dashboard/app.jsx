@@ -38,8 +38,8 @@ import "./edition.css";
 import {t, language, themePreference, applyTheme} from "./preferences";
 import Guide from "./Guide";
 function readRoute(){
-  const [name,section,mode]=location.hash.slice(1).split("/");
-  return {page:Object.hasOwn(nav,name)?name:"accueil",section:section||"general",newMode:mode==="multi"?"multi":"duo"};
+  const [name,section,mode,action]=location.hash.slice(1).split("/");
+  return {copy:action==="copy",page:Object.hasOwn(nav,name)?name:"accueil",section:section||"general",newMode:mode==="multi"?"multi":"duo"};
 }
 const fmt = (n, d = 2) =>
   (Math.abs(+n) < 0.5 * 10 ** -d ? 0 : Number(n)).toLocaleString(language==="en"?"en-GB":"fr-FR", {
@@ -1671,17 +1671,17 @@ function CurrentSession({state,busy,submit,stop}){
   </div>
 }
 
-function Risk({ state, submit, busy, mode, setMode, progress }) {
-  const [duration,changeDuration]=useState({unit:0,count:30});
+function Risk({ copy, state, submit, busy, mode, setMode, progress }) {
+  const [duration,changeDuration]=useState(copy&&state.timing.seconds?{unit:1,count:Math.ceil(state.timing.seconds/3600)}:{unit:0,count:30});
   const [currency,setCurrency]=useState(state.currency||"EUR");
-  const [symbols,selectSymbols]=useState([]);
+  const [symbols,selectSymbols]=useState(copy?state.pairs.map(p=>p.split("/")[0]):[]);
   const [revision,retry]=useState(0),catalog=useRead("markets",revision);
   const money=formatMoney(currency);
   const en=language==="en";
   const valid=mode==="duo" || (symbols.length>0&&symbols.every(x=>catalog?.[currency]?.includes(x)));
   const [cfg, set] = useState({ ...state.settings }),
-    [name, setName] = useState(""),
-    [provider, setProvider] = useState(state.default_provider || "ollama"),
+    [name, setName] = useState(copy?((en?"Copy of ":"Copie de ")+sessionName(state,state.key)).slice(0,64):""),
+    [provider, setProvider] = useState(copy?state.provider:state.default_provider || "ollama"),
     [strategy, setStrategy] = useState(state.key.split("/")[1] || "croisement");
   const risk = Object.fromEntries(fields.map(([k]) => [k, +cfg[k]]));
   const choose = (profile) => {
@@ -2030,19 +2030,82 @@ function SessionSummary({data,current=false}){
   );
 }
 
-function SessionDetails({sessionKey,close,manage}) {
+function Impact({state}){
+  const data=useRead("impact?key="+encodeURIComponent(state.key),Math.floor(state.now/60));
+  const amount=formatMoney(state.currency);
+  const items=counts=>Object.entries(counts).map(([reason,n])=><div key={reason} className="kv">{label(reason)}<b>{n}</b></div>);
+  return <section className="card padded impact">
+    <h2>{enUI?"Purchase decisions":"Décisions d’achat"}</h2>
+    <p>{enUI?"All markets since session start. Expand a portfolio for details.":"Tous les marchés depuis le début de la session. Ouvre un portefeuille pour voir les motifs."}</p>
+    {!data||data.error?<p>{data?.error||t("Chargement…")}</p>:data.map(row=>
+      <details key={row.name}>
+        <summary>{label(row.name)} · {row.reasons["achat transmis"]||0} {enUI?"submitted":"transmis"} · {row.vetoes} {enUI?"filtered":"filtrés"}</summary>
+        {items(row.reasons)}
+        {!Object.keys(row.reasons).length&&<p>{enUI?"No hourly decision yet.":"Aucune décision horaire pour le moment."}</p>}
+        {!!Object.keys(row.refusals).length&&<><h3>{enUI?"Execution rejections, all orders":"Refus à l’exécution, tous ordres"}</h3>{items(row.refusals)}</>}
+        {row.vetoes>0&&<>
+          <h3>{enUI?"Closed reference trades":"Opérations clôturées par la référence"} · {row.matched}/{row.vetoes}</h3>
+          {row.matched>0&&<><div className="kv">{enUI?"Losses avoided":"Pertes évitées"}<b>{amount(row.avoided,2)}</b></div>
+          <div className="kv">{enUI?"Gains missed":"Gains manqués"}<b>{amount(row.missed,2)}</b></div></>}
+          <p>{enUI?"Same pair and hour, net of fees, at reference size. These amounts are estimates.":"Même paire et même heure, frais déduits, avec les montants de la référence. Ces estimations ne mesurent pas la performance réelle du filtre."}</p>
+        </>}
+      </details>)}
+  </section>
+}
+
+function Notifications({state,notify}){
+  const data=useRead("notifications",Math.floor(state.now/30));
+  const [draft,set]=useState(null), [busy,wait]=useState(false);
+  if(!data||data.error && !data.options)return <Empty>{data?.error||t("Chargement…")}</Empty>;
+  const form=draft||data;
+  async function save(e){
+    e.preventDefault();
+    wait(true);
+    try{
+      const {channel,trades,incidents,reports}=form;
+      set(await api("notifications",{channel,trades,incidents,reports},state.token));
+      notify(enUI?"Preferences saved":"Préférences enregistrées");
+    }catch(error){notify(error.message)}
+    finally{wait(false)}
+  }
+  return <form className="card padded notificationform" onSubmit={save}>
+    <h2>Notifications</h2>
+    <p>{enUI?"One destination for all sessions. Configure credentials on the server.":"Une destination pour toutes les sessions. Les identifiants se configurent sur le serveur."}</p>
+    <a href="#documentation/docker">{enUI?"Configure a destination":"Configurer une destination"}</a>
+    <label>{enUI?"Destination":"Destination"} <select value={form.channel} onChange={e=>set({...form,channel:e.target.value})}>
+      <option value="">{enUI?"Disabled":"Désactivées"}</option>
+      {data.options.map(k=><option key={k} value={k}>{label(k)}</option>)}
+    </select></label>
+    {Object.entries({trades:enUI?"Simulated trades":"Achats et ventes simulés",incidents:enUI?"Campaign incidents":"Incidents des campagnes",reports:enUI?"Closed campaign reports":"Bilans clôturés des campagnes"}).map(([k,title])=>
+      <label key={k}><input type="checkbox" checked={form[k]} disabled={!form.channel} onChange={e=>set({...form,[k]:e.target.checked})}/> {title}</label>)}
+    {data.error&&<p className="amber">{enUI?"Delivery failed. Check the destination.":"Échec d’envoi. Vérifie la destination."}</p>}
+    <button disabled={busy||!data.options.length&&!data.channel} className="primary">{t("Enregistrer")}</button>
+  </form>
+}
+
+function SessionDetails({sessionKey,close,manage,archive,duplicate}) {
   const data=useRead("state?"+new URLSearchParams({key:sessionKey}));
   const en=language==="en";
   return <Modal close={close}>
     <h2>{en?"Session settings":"Paramètres de la session"}</h2>
     {!data || data.error ? <Empty>{data?.error||t("Chargement…")}</Empty> :
     <><SessionSummary data={data}/>
-      <div className="dialogactions"><button className="primary" onClick={manage}>{en?"Manage this session":"Gérer cette session"}</button></div>
+      <div className="sessiontools">
+        <button onClick={duplicate}>{en?"Duplicate":"Dupliquer"}</button>
+        {!data.active&&(!data.campaign||data.campaign.finished)&&<button onClick={archive}>{en?"Archive":"Archiver"}</button>}
+        <button className="primary" onClick={manage}>{en?"Manage this session":"Gérer cette session"}</button></div>
     </>}
   </Modal>
 }
 
-function SessionManager({state,go,refresh,notify,manage}) {
+function SessionManager({state,go,refresh,notify,manage,reload}) {
+  async function archive(key,action){
+    try{
+      await api("command",{key,action},state.token);
+      showDetails(null);
+      await reload(action==="restore"?key:key===state.key?"":state.key,true);
+    }catch(e){notify(e.message)}
+  }
   const [inspect,showDetails]=useState(null);
   const [edit,setEdit]=useState(null), [name,setName]=useState(""),
     [pending,setPending]=useState(false), [error,setError]=useState("");
@@ -2072,7 +2135,14 @@ function SessionManager({state,go,refresh,notify,manage}) {
       </div>)}
       {!state.sessions.some(k=>state.modes[k]===id)&&<Empty>{t("Aucune session")}</Empty>}
     </section>)}
-    {inspect&&<SessionDetails manage={()=>manage(inspect)} sessionKey={inspect} close={()=>showDetails(null)}/>}
+    {!!state.archived?.length&&<section className="card padded">
+      <h2>Archives</h2>
+      {state.archived.map(k=><div className="kv" key={k}>{modes[state.modes[k]]} · {sessionName(state,k)} · {label(k.split("/")[1])}
+        <button onClick={()=>archive(k,"restore")}>{enUI?"Restore":"Restaurer"}</button></div>)}
+    </section>}
+    {inspect&&<SessionDetails archive={()=>archive(inspect,"archive")} duplicate={async()=>{
+      if(await reload(inspect,true)) location.hash="parametres/new/"+state.modes[inspect]+"/copy";
+    }} manage={()=>manage(inspect)} sessionKey={inspect} close={()=>showDetails(null)}/>}
     {edit&&<Modal close={()=>{if(!pending)setEdit(null)}}>
       <form className="renameform" onSubmit={rename}>
         <h2>{t("Renommer la session")}</h2>
@@ -2110,7 +2180,7 @@ function App() {
   const [state, setState] = useState(null),
     [market, setMarket] = useState({}),
     [pair, displayPair] = useState(pairs[0]),
-    [{page,section:requestedSection,newMode},setRoute] = useState(readRoute);
+    [{page,section:requestedSection,copy,newMode},setRoute] = useState(readRoute);
   const [mobile, setMobile] = useState(false),
     [modal, setModal] = useState(null),
     [busy, setBusy] = useState(false),
@@ -2177,8 +2247,10 @@ function App() {
         refresh ? api("market?key=" + encodeURIComponent(selected)) : null,
       ]);
       if (id !== revision.current) return;
-      if (m) {
-        setMarket(m);
+      if (m || s.key !== selected) {
+        const quotes=s.key !== selected && s.key ? await api("market?key="+encodeURIComponent(s.key)) : m;
+        if (id !== revision.current) return;
+        setMarket(quotes||{});
         lastMarket.current = Date.now();
       }
       // Older local servers expose only the original BTC + ETH sessions.
@@ -2293,7 +2365,7 @@ function App() {
       </main>
     );
   const showStatus = ["accueil","portefeuilles","agents","actualites","journal"].includes(page);
-  const settingsSections = ["general","risk","new",...(state.relay ? ["ai","sources"] : [])];
+  const settingsSections = ["general","risk","new","notifications",...(state.relay ? ["ai","sources"] : [])];
   const section = page === "parametres" && !settingsSections.includes(requestedSection)
     ? "general" : requestedSection;
   const agentProps = { state, pair, go },
@@ -2430,13 +2502,14 @@ function App() {
             <React.Fragment key={state.key}>
               {!hasBasket(state) && <PairTabs state={state} pair={pair} setPair={setPair} />}
               <Agents {...agentProps} full />
+              {state.key&&<Impact state={state}/>}
               <Journal state={state} agents />
             </React.Fragment>
           )}
           {page === "actualites" && <News state={state} full go={go} />}
           {page === "journal" && <Journal key={state.key} state={state} />}
           {page === "comparateur" && <Comparison state={state} key={state.key}/>}
-          {page === "sessions" && <SessionManager manage={async k=>{if(k===state.key || await load(k,true))go("parametres","risk")}} state={state} go={go} refresh={()=>load(state.key,true)} notify={setToast}/>}
+          {page === "sessions" && <SessionManager reload={load} manage={async k=>{if(k===state.key || await load(k,true))go("parametres","risk")}} state={state} go={go} refresh={()=>load(state.key,true)} notify={setToast}/>}
           {page === "documentation" && <Guide topic={section} margin={fmt(state.margin)}/> }
           {page === "services" && <ServiceStatus state={state}/>}
           {page === "parametres" && <>
@@ -2445,8 +2518,9 @@ function App() {
               <button aria-pressed={section==="risk"||section==="new"} onClick={()=>go("parametres","risk")}><ShieldCheck size={17}/>{t("Sessions et risque")}</button>
               {state.relay && <button aria-pressed={section==="ai"} onClick={()=>go("parametres","ai")}><BrainCircuit size={17}/>{t("Intelligence artificielle")}</button>}
               {state.relay && <button aria-pressed={section==="sources"} onClick={()=>go("parametres","sources")}><Newspaper size={17}/>Sources</button>}
+              <button aria-pressed={section==="notifications"} onClick={()=>go("parametres","notifications")}>Notifications</button>
             </div>
-            {section==="general"?<GeneralSettings state={state}/>:section==="sources"?<SourceManager state={state} refresh={()=>load(state.key,true)}/>:section==="ai" && state.relay ? <>
+            {section==="notifications"?<Notifications state={state} notify={setToast}/>:section==="general"?<GeneralSettings state={state}/>:section==="sources"?<SourceManager state={state} refresh={()=>load(state.key,true)}/>:section==="ai" && state.relay ? <>
               <p className="settingsintro">{t("Ces réglages s’appliquent aux actualités de toutes les sessions BTC + ETH et Multicrypto.")}</p>
               <InferenceSettings state={state} submit={send} busy={busy} refresh={()=>load(state.key,true)} notify={setToast}/>
             </> :
@@ -2456,7 +2530,7 @@ function App() {
                 <button aria-pressed={section==="new"||!state.key} onClick={()=>go("parametres",state.mode)}><Plus size={16}/>{t("Nouvelle session")}</button>
               </div>
               {section==="new"||!state.key?
-                <Risk progress={progress} mode={newMode} setMode={()=>setRoute(readRoute())} key={state.key} state={state} submit={send} busy={busy}/>:
+                <Risk copy={copy&&state.key&&state.mode===newMode} progress={progress} mode={newMode} setMode={()=>setRoute(readRoute())} key={state.key+copy} state={state} submit={send} busy={busy}/>:
                 <CurrentSession state={state} busy={busy||offline} submit={send} stop={()=>setModal("stop")}/>}
             </>}
           </>}

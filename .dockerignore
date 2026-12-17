@@ -10,3 +10,6 @@
 !cryptrading/static/
 !cryptrading/static/*
 !scripts/container.py
+
+!scripts/kraken_archive.py
+!scripts/initialize.py
