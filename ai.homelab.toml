@@ -1,5 +1,4 @@
-# La phase 2 a déjà examiné janvier à septembre 2026.
-# La seconde fenêtre utilise les bougies collectées ensuite.
+# Dates conservées pour les empreintes des sessions existantes.
 recent_start = 2026-11-26
 recent_end = 2026-12-16
 # Marge minimale après coûts estimés, en points de pourcentage

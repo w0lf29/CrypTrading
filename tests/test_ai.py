@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from cryptrading import news
-from cryptrading.backtest import Frame, Plan, simulate
+from tests.markets import MARKETS
+from cryptrading.training import Frame
 from cryptrading.engine import PAIRS, Quote, Settings
 from cryptrading.experiment import VARIANTS, experiment, filter_orders
 from cryptrading.ml import Decision, FEATURES, HOUR, Model, Options, VERSION, decide, samples
@@ -18,7 +19,6 @@ from cryptrading.strategy import Indicators
 BTC, ETH = PAIRS
 T = 1000 * HOUR
 UP = Indicators(*map(D, (101, 100, 99, 100, 91, 100, 99)), True, D(60))
-DOWN = replace(UP, fast4=D(95))
 
 
 def model():
@@ -43,7 +43,7 @@ class AITests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.cfg = Settings.load(Path("tests/prudent.toml"))
         self.opts = Options.load(Path("ai.toml"))
-        self.rules = Plan.load(Path("backtest.toml")).rules
+        self.rules = MARKETS
         self.enterContext(redirect_stdout(io.StringIO()))
 
     def test_purge_labels_and_missing_prices(self):
@@ -56,8 +56,6 @@ class AITests(unittest.TestCase):
         del data[1].bars[BTC]
         with self.assertRaises(ValueError):
             samples(data, cutoff)
-        with self.assertRaises(ValueError):
-            model().score([replace(data[0], ts=T-1)], cutoff)
 
     def test_training_roundtrip_and_invalid_model(self):
         data = frames(400)
@@ -80,13 +78,10 @@ class AITests(unittest.TestCase):
             decide(model(), BTC, UP, T - HOUR, quote, self.cfg, .1)
 
     def test_entry_filter_preserves_exit(self):
-        data = frames(2)
-        data[1].features.update(dict.fromkeys(PAIRS, DOWN))
-        result = simulate(data, self.cfg, self.rules, D(0), "cassure",
-                          entry_filter=lambda f, p, q: p == BTC and f.ts == T)
-        self.assertEqual([(e[1], e[2]) for e in result.events],
-                         [(BTC, "achat"), (BTC, "vente")])
-        self.assertEqual(result.events[1][0], T + HOUR)
+        rejected = Decision(.1, -2, False)
+        for variant in VARIANTS:
+            orders, _ = filter_orders(variant, {BTC: "vente"}, {BTC: {}}, {BTC: rejected}, None)
+            self.assertEqual(orders, {BTC: "vente"})
 
     def test_rss_atom_and_rejection(self):
         rss = b"""<rss><channel><item><title>A  B</title><link>https://example.org/a</link>

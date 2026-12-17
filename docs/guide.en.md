@@ -12,13 +12,13 @@ Use the header selector to switch views while other sessions keep running. Sessi
 
 **1. Pick a mode and currency.** Choose BTC + ETH or search 1–24 available Kraken spot assets under Multicrypto. EUR and USD use their own markets. Changing currency clears the basket without converting amounts. Use Settings on each Sessions row to review the saved limits and markets.
 
-Custom baskets and USD sessions train on recent data. Each market needs at least 600 hourly candles and 203 consecutive recent hours. Single-asset training also uses BTC or ETH without trading it. BTC + ETH in EUR retains the historical model. Historical backtests remain in EUR. Assets outside the extended news profile receive market-wide alerts only.
+Custom baskets and USD sessions train on recent data. Each market needs at least 600 hourly candles and 203 consecutive recent hours. Single-asset training also uses BTC or ETH without trading it. BTC + ETH in EUR retains the historical model. Assets outside the extended news profile receive market-wide alerts only.
 
 **2. Choose a name.** Try “Conservative crossover 4%”. Use up to 64 characters without slashes or backslashes. Names must be unique within the same mode and strategy.
 
 **3. Select a strategy.** Crossover detects accelerating trends. Breakout looks for a close above a recent high. See Signals for the exact rules.
 
-**4. Check the provider and risk.** Depending on the installation, pick a provider here or under AI settings. The form starts with the selected session’s values. Profiles replace several limits. Review capital, euro cap, asset allocation and stop distance separately.
+**4. Check the provider and risk.** Depending on the installation, pick a provider here or under AI settings. The form starts with the selected session’s values. Profiles replace several limits. Review capital, cap in the session currency, asset allocation and stop distance separately.
 
 **5. Create and start.** Creating initializes five balances and selects the new session. Press Start and confirm. Check service status and the latest quote. Funds can remain in cash until a signal qualifies.
 
@@ -31,6 +31,20 @@ In Settings → Sessions and risk, **Current session** shows saved markets and l
 Duration starts at the first launch, including pauses. A day is 24 hours. To extend a 30-day campaign by a week, enter 37 days. The end must be in the future. Completed campaigns stay closed. Extending Multicrypto alone does not extend its shared news collector.
 
 **New session** has a separate form and budget. Manual sessions can run without a deadline. At expiry monitoring and stops cease without selling holdings. Extend the duration or select No end date, then Start to resume.
+
+## parametres · Settings
+
+**Settings** opens **General**. Reloading preserves the tab in the address. Switching the header session changes which saved portfolio settings you see.
+
+| Tab | Purpose | Scope |
+|---|---|---|
+| General | Language, theme, version and display time zone | This browser |
+| Sessions and risk → Current session | Inspect markets, costs and limits, edit duration or stop tracking | Selected session |
+| Sessions and risk → New session | Choose mode, currency, markets, strategy, risk and duration | New simulation |
+| AI | Ollama connection and model, OpenRouter key, model and paid limit | Shared collection |
+| Sources | Feeds, public accounts and alert weights | Shared collection |
+
+The AI and Sources tabs require the extended profile for the selected session. The base installation uses `ai.toml`. See [Docker](docker.md). With no sessions, open New session, create one and start tracking. Duration is capped at 87,600 hours.
 
 ## suivi · Pause and stop
 
@@ -60,7 +74,7 @@ The BTC + ETH campaign collects news for Multicrypto. Without another compatible
 
 ### Exposure
 
-**Euro cap** and **total exposure** limit capital committed to new entries. The lower of the euro cap and the percentage of current equity applies, less the value of existing holdings.
+**Euro cap** and **total exposure** limit capital committed to new entries. The lower of the cap in the session currency and the percentage of current equity applies, less the value of existing holdings.
 
 **Exposure per asset** limits each pair at entry. Each portfolio can hold one position per pair. Price rises may later push exposure above the cap without forcing sales.
 
@@ -84,6 +98,8 @@ Decisions use 203 consecutive completed hourly candles. A candle summarizes one 
 
 **Breakout.** A close above the previous 48-hour high signals a purchase. Closing below the previous 24-hour low signals a sale.
 
+**Processing order.** Sales happen first. The standard EUR pair requires both markets. Custom baskets and the USD pair rank eligible assets by decreasing net edge. Missing data can exclude an asset from the current decision. A missing quote on a holding prevents new purchases and preserves the last complete valuation.
+
 **Execution.** Portfolio filters, fresh quotes, market minimums and risk limits apply. The spread is the gap between ask and bid. Defaults reject purchases above a 0.30% spread and apply 0.40% fees and 0.10% adverse slippage per side. Stops use fresh bids between hourly decisions. Sales require holdings. Fills assume full execution without order book depth.
 
 ## portefeuilles · Five portfolios
@@ -102,13 +118,20 @@ All variants share the strategy and starting limits. Entry filters change subseq
 
 ## analyse · Reading results
 
-**Overview** shows the session and quotes. Changing the chart pair affects only the display. **Portfolios** shows cash and holdings valued at bid before future exit fees.
+**Overview.** Selecting a pair changes the chart and analysis for this browser tab. The line can include a live midpoint. Candles, extremes, volumes and the multi-asset grid use completed hours.
 
-**Compare** shows differences across variants. Review return relative to starting capital, maximum drawdown, fees and trade count. Cash can outperform during declines.
+**Portfolios.** Equity includes cash and holdings valued at bid before future exit fees. Return uses the starting capital of that portfolio in the session currency.
 
-**AI agents and Activity** explain decisions. Start with the pair and time, then inspect signal, probability, edge and rejection reason. A qualifying signal can still exceed the budget.
+**Compare.** Select one to four sessions over 24 hours, 7 days or 30 days. At least two hourly decisions shared by every variant in every selected session are required. The window ends at the last common hour, which may be old for stopped sessions.
 
-**Backtests** replay historical prices under cost assumptions. Prices alone cannot reconstruct historical news. Campaign reports track elapsed days and interruptions. Match dates, assets and models before comparing.
+- Returns start at zero at the first common observation. A portfolio that fell from 1,000 to 950 before that observation and recovered to 969 shows +2% here and −3.10% in Portfolios.
+- Maximum drawdown uses hourly peaks within the window. Risk checks also run between hourly decisions.
+- Trades and fees cover activity after the first observation through the last. Winning sales include both fees even if the purchase predates the window.
+- Buy and hold uses equal weights, fees and slippage on entry and exit, excluding spreads and minimum sizes. Missing closes hide this benchmark. Selecting a row toggles its curve.
+
+**AI agents and Activity.** The summary shows the latest Full decision for the selected pair and the current news sentiment. Open a decision by selecting its pair. Review the signal, filter and recorded execution. The risk engine may refuse a proposed trade. Older decisions may lack article references.
+
+**Reports.** Automatic campaigns produce daily and final reports. Manual sessions retain their activity and portfolio history.
 
 ## ia · AI and sources
 
@@ -122,6 +145,8 @@ A statistical model estimates direction and edge. A language model classifies pu
 
 **Paid models.** Choose a daily paid call limit before confirming billing in AI settings. The initial 50 attempts per UTC day are shared by all paid models and sessions. Failed attempts count. Free fallback has its own counter. Costs vary with token usage.
 
+**Source weights.** Observation classifies without a direct veto. Standard uses the estimated alert duration. Enhanced doubles new negative alerts up to six hours. A failed veto source or a pending batch can make the filter unavailable.
+
 **Sources.** Check active feeds under Settings → Sources before adding a public X account or Telegram channel. Suggestions remain inactive until confirmed. Access depends on server connectivity. Only collected headlines and messages are classified. Negative alerts may affect one asset or the entire market.
 
 ## aide · Troubleshooting
@@ -130,7 +155,7 @@ A statistical model estimates direction and edge. A language model classifies pu
 
 **News unavailable.** Check service status, last collection, source errors, pending batches, quota and collector. The server profile polls every ten minutes and expires after 50 minutes. Only News and Full block purchases in this case.
 
-**Creation failed.** Check the name, positive values, trained model and provider key. Multicrypto also needs an initialized basket. See [Installation](installation.md) and [Docker](docker.md).
+**Creation failed.** Check the name, positive values, trained model and provider key. Custom baskets need enough recent market data. BTC + ETH in EUR requires the historical model. See [Installation](installation.md) and [Docker](docker.md).
 
 **Preferences.** General settings includes theme, language and version. Browser preferences are local. Provider settings are shared. Restrict access to people authorized to control all sessions.
 

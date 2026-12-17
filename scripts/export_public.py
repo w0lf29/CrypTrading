@@ -4,12 +4,12 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
-    ".": """.dockerignore .gitignore Dockerfile README.md PRODUCT.md DESIGN.md pyproject.toml uv.lock
-        ai.toml ai.homelab.toml config.toml backtest.toml compose.yaml compose.homelab.yaml
+    ".": """.dockerignore .gitignore Dockerfile LICENSE README.md PRODUCT.md DESIGN.md pyproject.toml uv.lock
+        ai.toml ai.homelab.toml config.toml compose.yaml compose.homelab.yaml
         compose.multi.yaml compose.npm.yaml compose.ollama.yaml compose.openai.yaml compose.x.yaml""",
-    "cryptrading": """__init__.py __main__.py backtest.py bridge.py campaign.py dashboard.py
-        engine.py evaluation.py experiment.py feeds.py insights.py kraken.py ml.py monitor.py
-        multi.py news.py openai_provider.py openrouter_provider.py report.py report_language.py sources.py
+    "cryptrading": """__init__.py __main__.py bridge.py campaign.py dashboard.py
+        engine.py timeutils.py training.py experiment.py feeds.py insights.py kraken.py ml.py monitor.py
+        multi.py news.py openai_provider.py openrouter_provider.py report_language.py sources.py
         strategy.py tailnet.py universe.py""",
     "cryptrading/static": """app.css app.js apple-touch-icon.png favicon-32.png favicon.ico
         index.html newsreader-LICENSE.txt fragment-LICENSE.txt
@@ -20,7 +20,7 @@ FILES = {
     "docs/images": "tableau-de-bord-ordinateur.png tableau-de-bord-mobile.png",
     "examples": "demo.jsonl",
     "scripts": "activate_feeds.py container.py kraken_archive.py export_public.py",
-    "tests": """__init__.py prudent.toml test_ai.py test_backtest.py test_bridge.py
+    "tests": """__init__.py prudent.toml test_ai.py test_strategy.py markets.py test_bridge.py
         test_campaign.py test_dashboard.py test_engine.py test_feeds.py test_insights.py
         test_kraken.py test_multi.py test_openrouter.py test_providers.py""",
 }

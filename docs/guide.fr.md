@@ -2,7 +2,7 @@
 
 ## sessions · Sessions
 
-Un **mode** fixe la liste des actifs. Une **session** associe cette liste à une stratégie, des limites de risque et un historique. Chaque session compare cinq portefeuilles fictifs indépendants. Aucun ordre réel ne part vers Kraken.
+Le **mode** définit comment choisir les actifs. Le panier est fixé à la création de la session. Une **session** associe cette liste à une stratégie, des limites de risque et un historique. Chaque session compare cinq portefeuilles fictifs indépendants. Aucun ordre réel ne part vers Kraken.
 
 ### Consulter une session
 
@@ -16,29 +16,45 @@ Le navigateur conserve la page dans l’adresse et la sélection dans l’onglet
 
 Le serveur vérifie les historiques, dont 600 bougies horaires au minimum et 203 heures consécutives récentes, avant de créer un panier personnalisé. Si une paire est incompatible, retire-la et réessaie. Le modèle est entraîné sur les données récentes pour chaque panier personnalisé et pour BTC + ETH en USD. Pour une seule crypto, BTC ou ETH complète l’échantillon d’entraînement sans être négocié. Le duo EUR utilise le modèle historique. Les résultats des modèles ne sont donc pas directement comparables.
 
-Les cryptos hors du profil d’actualités élargi bénéficient des alertes générales du marché. Le formulaire précise les symboles sans analyse dédiée. Les backtests historiques restent en EUR.
+Les cryptos hors du profil d’actualités élargi bénéficient des alertes générales du marché. Le formulaire précise les symboles sans analyse dédiée.
 
 **2. Donne un nom explicite.** Par exemple « Croisement prudent 4 % ». Utilise 64 caractères au maximum, sans barre oblique ni barre inversée. Le nom doit être unique pour la même stratégie dans le même mode.
 
 **3. Choisis la stratégie.** Croisement attend une accélération de la tendance. Cassure cherche le franchissement d’un sommet récent. Le chapitre Signaux détaille les conditions exactes.
 
-**4. Vérifie le fournisseur et le risque.** Selon l’installation, le fournisseur se choisit ici ou dans Intelligence artificielle. Les champs reprennent les réglages de la session affichée. Choisir un profil modifie plusieurs limites. Vérifie aussi le capital, le plafond en euros, la limite par actif et le stop.
+**4. Vérifie le fournisseur et le risque.** Selon l’installation, le fournisseur se choisit ici ou dans Intelligence artificielle. Les champs reprennent les réglages de la session affichée. Choisir un profil modifie plusieurs limites. Vérifie aussi le capital, le plafond dans la devise choisie, la limite par actif et le stop.
 
 **5. Crée puis démarre.** Créer la session initialise cinq soldes et sélectionne la nouvelle session. Clique ensuite sur Démarrer et confirme. Vérifie l’état des services et l’heure de la dernière cotation. Les fonds peuvent rester en liquidités plusieurs jours en attendant un signal.
 
-> Le formulaire prépare une nouvelle simulation. La fiche Session sélectionnée concerne le suivi existant. Pour tester une autre stratégie ou modifier le risque, crée une session distincte.
+> Le formulaire prépare une nouvelle simulation. La fiche Session actuelle concerne le suivi existant. Pour tester une autre stratégie ou modifier le risque, crée une session distincte.
 
 ### Choisir ou modifier la durée
 
 Dans **Paramètres → Sessions et risque**, la vue **Session actuelle** présente les marchés et les limites enregistrées. Depuis Sessions, ouvre Paramètres sur la ligne voulue puis Gérer cette session. Utilise **Modifier la durée**, choisis des heures ou des jours entiers, vérifie la date de fin en heure de Paris et enregistre. La modification concerne uniquement la session affichée.
 
-La durée totale est comptée depuis le premier démarrage, pauses et interruptions comprises. Un jour vaut 24 heures. Par exemple, pour prolonger de 7 jours une campagne de 30 jours, saisis 37 jours. Une échéance passée est refusée. Une campagne terminée reste clôturée. Les deux campagnes peuvent avoir des dates différentes. Si la collecte de BTC + ETH se termine avant Multicrypto, les variantes dépendantes des actualités peuvent manquer de titres.
+La durée totale est comptée depuis le premier démarrage, pauses et interruptions comprises. Un jour vaut 24 heures. Par exemple, pour prolonger de 7 jours une campagne de 30 jours, saisis 37 jours. Une échéance passée est refusée. Une campagne terminée reste clôturée. La limite de saisie est de 87 600 heures, soit 3 650 jours. Modifier une campagne ne décale pas la fin de l’autre. Si la collecte de BTC + ETH se termine avant Multicrypto, les variantes dépendantes des actualités peuvent manquer de titres.
 
 **Nouvelle session** ouvre un formulaire distinct avec son propre budget prévisionnel. Une session manuelle peut rester sans échéance ou s’arrêter à la fin de la durée choisie. À l’échéance, le suivi et les stops cessent sans vente des positions. Pour la relancer, prolonge sa durée ou choisis Sans échéance puis Démarrer.
 
 ### Faire un test comparable
 
 Pour isoler l’effet du stop, démarre deux sessions avec le même mode, la même stratégie et le même capital. Change uniquement la distance du stop. Compare la même période et note tout changement de sources ou de modèle.
+
+## parametres · Paramètres
+
+Un clic sur **Paramètres** ouvre **Général**. Si tu actualises la page, tu restes dans l’onglet indiqué par l’adresse. Pour revenir à une session, sélectionne-la dans l’en-tête.
+
+| Onglet | Ce que tu peux changer | Portée |
+|---|---|---|
+| Général | Langue et thème. Tu y trouves aussi la version et le fuseau d’affichage. | Ce navigateur |
+| Sessions et risque → Session actuelle | Durée, arrêt du suivi. Le panier, les frais et les limites sont consultables. | Session sélectionnée |
+| Sessions et risque → Nouvelle session | Mode, devise, actifs, nom, stratégie, durée, risque et, selon l’installation, fournisseur | Nouvelle simulation |
+| Intelligence artificielle | Connexion et modèle Ollama, clé, modèle et plafond payant OpenRouter | Collecte partagée |
+| Sources | Flux, comptes publics et effet des alertes | Collecte partagée |
+
+**Onglets absents.** Intelligence artificielle et Sources apparaissent avec le profil élargi de la session sélectionnée. L’installation de base lit les réglages du fournisseur dans `ai.toml`. Pour installer le profil élargi, consulte [Serveur Docker](docker.md).
+
+**Sans session.** Dans Sessions et risque, commence par Nouvelle session. Le formulaire ne modifie aucun portefeuille existant. Une fois la session créée, démarre son suivi pour recevoir les décisions horaires.
 
 ## suivi · Pause et arrêt
 
@@ -94,6 +110,8 @@ Les stratégies utilisent 203 heures consécutives clôturées. Les décisions s
 
 **Exécution.** Un signal passe par les filtres du portefeuille, la validité des cours, les minima de marché et les limites de risque. Le spread est l’écart entre le prix vendeur et le prix acheteur. Par défaut, au-delà de 0,30 %, l’achat est refusé. Les frais simulés sont de 0,40 % et le glissement défavorable de 0,10 % par côté.
 
+**Ordre de traitement.** Le moteur traite les ventes avant les achats. Le duo EUR classique attend les deux marchés. Pour les paniers personnalisés et le duo USD, les paires disponibles sont évaluées par marge nette décroissante. Une paire sans historique exploitable ou sans prix frais peut manquer une décision. Si le prix d’une position ouverte manque, les nouveaux achats sont bloqués et la dernière valorisation complète est conservée.
+
 Les stops sont contrôlés sur les cotations fraîches entre deux décisions horaires. Les ventes exigent une position détenue. La simulation suppose une exécution intégrale et ignore la profondeur du carnet.
 
 ## portefeuilles · Cinq portefeuilles
@@ -112,13 +130,20 @@ Tous partagent la stratégie et les limites de départ. Seul le filtre d’entr�
 
 ## analyse · Lire les résultats
 
-**Vue d’ensemble** résume la session et les cours. Changer la paire du graphique change uniquement l’affichage. **Portefeuilles** détaille les positions et liquidités. La valeur additionne le solde en euros et les positions au prix acheteur, avant les futurs frais de vente.
+**Vue d’ensemble.** Choisir une paire modifie le graphique et l’analyse affichée. La sélection est mémorisée par session dans l’onglet. La courbe peut inclure le dernier prix médian entre achat et vente. Les bougies, les extrêmes, le volume et les variations de la grille Multicrypto utilisent les heures clôturées. Un tiret indique une valeur indisponible.
 
-**Comparateur** permet d’examiner les écarts entre variantes. Rapporte le gain au capital initial et regarde aussi le recul maximal, les frais et le nombre d’opérations. Un portefeuille sans achat peut devancer les autres lors d’une baisse.
+**Portefeuilles.** La valeur additionne les liquidités et les positions au prix acheteur, avant les futurs frais de vente. La performance nette compare cette valeur au capital initial du portefeuille, dans la devise de la session. Une opération ouverte peut donc faire varier la performance avant toute vente.
 
-**Agents IA et Journal** permettent de suivre une décision. Commence par l’heure et la paire, cherche le signal technique, puis la probabilité, la marge et le motif de refus. Une décision favorable peut encore échouer faute de budget.
+**Comparateur.** Choisis une à quatre sessions et une période de 24 h, 7 jours ou 30 jours. Seules les heures de décision communes aux cinq variantes de toutes les sessions sélectionnées sont conservées. Il en faut au moins deux. La période se termine à la dernière heure commune, qui peut être ancienne si une session est arrêtée.
 
-**Backtests** rejoue des périodes historiques avec des hypothèses de coûts. Une archive de cours ne permet pas de reconstituer les titres disponibles à l’époque. Les bilans de campagne suivent les jours écoulés et les interruptions. Compare des fenêtres communes et vérifie que les marchés suivis et les modèles sont identiques.
+- Chaque courbe part de 0 % au premier relevé commun. Un portefeuille passé de 1 000 € à 950 € avant ce relevé puis remonté à 969 € affiche +2 % dans le comparateur et −3,10 % dans Portefeuilles.
+- Le repli maximal mesure la pire baisse depuis un sommet de la fenêtre, sur les relevés horaires. Le moteur de risque vérifie aussi les prix entre ces relevés.
+- Les opérations et les frais couvrent les achats et ventes après le premier relevé et jusqu’au dernier inclus. Une vente gagnante tient compte des frais des deux côtés, même si l’entrée précède la fenêtre.
+- Achat-conservation répartit le capital à parts égales entre actifs. La courbe inclut frais et glissement à l’entrée et à la sortie, sans spread ni minimum d’ordre. Elle disparaît si une clôture manque. Cliquer sur une ligne masque sa courbe sans changer le classement.
+
+**Agents IA et Journal.** Le résumé décrit la dernière décision de Complet pour la paire choisie. Le sentiment reflète la collecte actuelle. Pour savoir ce qui s’est passé à une heure précise, sélectionne la paire dans une ligne de décision. Vérifie le signal, le filtre puis les événements enregistrés. Une proposition peut encore être refusée par le moteur de risque. Les anciennes décisions peuvent manquer de références aux articles.
+
+**Bilans et incidents.** Les campagnes automatiques produisent des rapports journaliers et un bilan final. Les sessions manuelles restent consultables dans Portefeuilles, Comparateur et Journal.
 
 ## ia · IA et sources
 
@@ -132,15 +157,17 @@ Le modèle statistique local estime la direction et la marge. Le modèle de lang
 
 **Modèles payants.** Dans Paramètres → Intelligence artificielle, choisis un modèle payant et règle le plafond quotidien avant de confirmer la facturation. La limite initiale de 50 tentatives est modifiable. Elle est commune à toutes les sessions et à tous les modèles payants. Changer de modèle ne la remet pas à zéro. Les échecs comptent et le secours gratuit utilise le compteur gratuit distinct. Une limite d’appels ne garantit pas un montant maximal de dépenses.
 
+**Poids des sources.** Observation classe les titres sans bloquer directement un achat. Standard applique la durée estimée de l’alerte. Renforcée double la durée des nouvelles alertes négatives, avec un maximum de six heures. Un échec de lecture d’une source Standard ou Renforcée rend le filtre indisponible. Des titres encore en attente de classement peuvent aussi retarder la validation de la collecte.
+
 **Sources.** Dans Paramètres → Sources, vérifie les flux actifs avant d’ajouter un compte X ou une chaîne Telegram publique. Les suggestions restent inactives avant validation. La disponibilité dépend des accès du serveur. L’analyse se limite aux titres et messages collectés. Une alerte négative peut concerner un actif ou tout le marché.
 
 ## aide · Dépannage
 
 **Aucun achat.** Vérifie dans cet ordre le démarrage, la pause, la fraîcheur des cours, les 203 heures requises, le signal, le filtre et les limites. Un refus est consigné dans le journal. Reprendre les achats ne contourne aucune limite automatique.
 
-**Actualités indisponibles.** Dans État des services, consulte la dernière collecte, les erreurs des sources, les lots en attente et le quota. Dans le profil serveur, la collecte est prévue toutes les dix minutes et expire après 50 minutes. Vérifie aussi le service collecteur. Seuls Actualités et Complet bloquent alors les entrées.
+**Actualités indisponibles.** Dans État des services, consulte la dernière collecte, les erreurs des sources, les lots en attente et le quota. Par défaut, le collecteur attend dix minutes entre deux passages. Une collecte devient périmée après 20 minutes en configuration locale et 50 minutes avec ai.homelab.toml. Vérifie aussi le service collecteur. Seuls Actualités et Complet bloquent alors les entrées.
 
-**Création impossible.** Vérifie le nom, les valeurs positives, le modèle statistique entraîné et la clé du fournisseur sélectionné. Multicrypto exige aussi une sélection initialisée. Consulte [Installation](installation.md) et [Serveur Docker](docker.md).
+**Création impossible.** Vérifie le nom, les valeurs positives, le modèle statistique entraîné et la clé du fournisseur sélectionné. Pour un panier personnalisé, vérifie la disponibilité de chaque marché et des données récentes. Le modèle historique est requis pour BTC + ETH en EUR. Consulte [Installation](installation.md) et [Serveur Docker](docker.md).
 
 **Préférences.** Paramètres → Général regroupe le thème, la langue et la version. Les préférences du navigateur sont locales. Les paramètres des fournisseurs sont partagés sur le serveur. Réserve l’accès aux personnes autorisées à piloter toutes les sessions.
 

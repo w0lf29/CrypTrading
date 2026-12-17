@@ -11,7 +11,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from cryptrading import campaign, monitor
-from cryptrading.backtest import Plan, iso
+from tests.markets import MARKETS
+from cryptrading.timeutils import iso
 from cryptrading.engine import PAIRS, Quote, Settings
 from cryptrading.experiment import experiment
 from cryptrading.ml import Options
@@ -28,7 +29,7 @@ class CampaignTests(unittest.TestCase):
         self.db = self.enterContext(closing(monitor.open_log(self.folder)))
         self.cfg = Settings.load(self.folder / "risque.toml")
         self.options = Options.load(self.folder / "ai.toml")
-        self.rules = Plan.load(Path("backtest.toml")).rules
+        self.rules = MARKETS
         self.enterContext(redirect_stdout(io.StringIO()))
 
     def run_group(self, enabled=True):

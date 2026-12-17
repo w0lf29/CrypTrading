@@ -1583,7 +1583,8 @@ header .title,header .controls {flex-shrink:0}
   .renamebutton {grid-column:3;grid-row:1}
   .sessionlist .cardhead {flex-wrap:wrap;gap:12px}
 }
-.generalgrid {display:grid;grid-template-columns:1fr;max-width:620px}
+.generalgrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--gap);max-width:1120px}
+.generalgrid .preferences a {margin-top:20px}
 .preferences p,.routerform fieldset p {font-size:13px;color:var(--gray);line-height:1.55;margin-top:8px}
 .setup .modelpick input {width:100%;margin-top:6px;border:1px solid light-dark(#dce5ef, #303a4b);border-radius:8px;background:light-dark(#fbfcfe, #0e141e);padding:12px;font-size:13px;color:var(--white)}
 .routerform .setupicon {color:#83adff;background:light-dark(#ecf2fa, #203253)}
@@ -1724,9 +1725,6 @@ aside { overflow-y:auto }
 .agenttitle .tile,.walletname .tile {background:transparent;width:20px;height:24px}
 .agent .meter,.agent p {margin-left:32px}
 .manual blockquote {border:1px solid color-mix(in srgb,var(--yellow) 28%,transparent);border-radius:8px;color:var(--white)}
-.report-help {display:grid;gap:12px;max-width:42ch;line-height:1.55}
-.report-help strong {font-size:16px;color:var(--white)}
-.report-help a {color:var(--mint);padding:6px}
 .service strong {font-weight:550}
 .menuClose {margin-left:auto;justify-content:center;width:36px;height:40px}
 @media(max-width:880px){

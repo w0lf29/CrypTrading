@@ -14,7 +14,7 @@ from unittest.mock import patch
 import httpx
 
 from cryptrading import campaign, monitor
-from cryptrading.backtest import Plan
+from tests.markets import MARKETS
 from cryptrading.dashboard import Control, make_app
 from cryptrading.engine import PAIRS, Quote, Settings
 from cryptrading.experiment import experiment
@@ -150,7 +150,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         folder = self.root / "test" / "cassure"
         cfg = Settings.load(folder / "risque.toml")
         opts = Options.load(Path("ai.toml"))
-        rules = Plan.load(Path("backtest.toml")).rules
+        rules = MARKETS
         points = dict.fromkeys(PAIRS, UP)
         def prices(now, bid):
             return dict.fromkeys(PAIRS, Quote(D(bid), D(bid+1), now))

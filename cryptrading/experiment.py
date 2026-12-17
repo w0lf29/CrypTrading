@@ -11,12 +11,24 @@ from threading import Event, Thread
 
 from . import feeds, news
 from .engine import PAIRS, Simulator, encode
-from .backtest import iso
-from .evaluation import closed_trades
+from .timeutils import iso
 from .ml import ROOT, Model, decide
 from .strategy import actionable
 
 VARIANTS = ("référence", "direction", "coûts", "actualités", "complet")
+
+
+def closed_trades(events):
+    entries = {}
+    trades = {}
+    for ts, pair, side, _, qty, price, fee, *_ in events:
+        amount = float(qty) * float(price)
+        if side == "achat":
+            entries[pair] = ts, amount + float(fee)
+        elif side == "vente":
+            start, paid = entries.pop(pair)
+            trades[start, pair] = amount - float(fee) - paid
+    return trades
 
 
 def filter_orders(variant, signals, positions, scores, alerts):

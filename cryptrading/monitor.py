@@ -6,7 +6,7 @@ from contextlib import closing
 from decimal import Decimal as D
 
 from . import feeds, news
-from .backtest import iso
+from .timeutils import iso
 from .engine import PAIRS, Quote, encode
 from .experiment import VARIANTS
 

@@ -4,7 +4,6 @@
 !pyproject.toml
 !ai.toml
 !config.toml
-!backtest.toml
 !examples/demo.jsonl
 !cryptrading/
 !cryptrading/*.py

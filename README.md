@@ -30,6 +30,17 @@ uv run --frozen python -m cryptrading dashboard
 
 Au premier lancement, le tableau de bord s’ouvre sans session ni historique. Pour alimenter les graphiques et lancer une simulation avec les cours Kraken, suis la section [Préparer le tableau de bord](docs/installation.md#préparer-le-tableau-de-bord).
 
+## Première session
+
+1. Dans **Sessions**, choisis **Nouvelle session**. BTC + ETH suit deux actifs. Multicrypto accepte de 1 à 24 actifs compatibles. Choisis EUR ou USD à la création.
+2. Sélectionne une stratégie, vérifie le risque et crée la session. Chaque variante dispose du capital initial complet.
+3. Clique sur **Démarrer**. Le serveur surveille les cours et examine les signaux chaque heure. Les cinq variantes peuvent rester en liquidités.
+4. Dans **Agents IA**, ouvre une décision pour comprendre le signal et les éventuels refus. Le **Comparateur** utilise les heures communes aux sessions choisies.
+
+**Paramètres** ouvre Général. Dans **Sessions et risque**, tu peux modifier la durée du suivi et consulter les limites enregistrées. Suspendre les achats laisse les ventes et les stops simulés actifs. Arrêter le suivi coupe leur surveillance. Pour une campagne automatique, cet arrêt est définitif.
+
+Le modèle statistique fonctionne localement. Le fournisseur de langage classe les actualités. Les onglets Intelligence artificielle et Sources nécessitent le [profil élargi Docker](docs/docker.md#activer-le-profil-élargi-des-actualités). Le tableau de bord donne accès au pilotage de toutes les sessions. Réserve-le aux utilisateurs autorisés.
+
 ## Sur mobile
 
 <img src="docs/images/tableau-de-bord-mobile.png" width="325" alt="CrypTrading sur mobile avec les cours BTC et ETH, le graphique Bitcoin et les statistiques sur 24 heures">

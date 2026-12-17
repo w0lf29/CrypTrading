@@ -81,7 +81,7 @@ pas le suivi. L’interface de commande reste liée à la boucle locale du serve
   Pour arrêter les conteneurs en conservant les données, utiliser
   `cryptrading_compose down` sans `-v`. Pour reprendre avant l’échéance, utiliser `cryptrading_compose up -d dashboard campaign`.
 
-Le volume reçoit le modèle et les historiques manquants au premier lancement. Sauvegarder le volume à froid, .env et les secrets séparément. Éviter down -v qui efface les données. Avant de mettre à jour le tableau de bord, arrêter proprement les sessions manuelles puis les relancer. Utiliser `docker compose up -d --build --no-deps dashboard` pour laisser les campagnes tourner.
+Le volume reçoit le modèle et les historiques manquants au premier lancement. Sauvegarder le volume à froid, .env et les secrets séparément. Éviter down -v qui efface les données. Avant de mettre à jour le tableau de bord, arrêter proprement les sessions manuelles puis les relancer. Utiliser `docker compose up -d --build --no-deps dashboard` pour laisser les campagnes tourner. Les services de suivi en cours gardent leur ancienne image. Pour mettre leur code à jour, planifier une courte interruption, reconstruire l’image avec `docker compose --profile campaign build campaign` puis recréer les services déjà utilisés avec `docker compose --profile campaign up -d --no-deps --force-recreate campaign multidevises`. Omettre `multidevises` si ce service est absent. Vérifier les journaux et la reprise des cotations.
 
 ## Ajouter la campagne Multicrypto
 
@@ -98,7 +98,7 @@ print(universe.train(root))
 PYTHON
 ```
 
-Attendre que la campagne BTC + ETH soit active. Ajouter `:compose.multi.yaml` à la fin de COMPOSE_FILE dans .env. Le service réutilise l’image du tableau de bord et lit le cache d’actualités de la campagne principale. Sa date de fin est alignée sur celle de cette campagne. L’arrêt du collecteur peut rendre le filtre indisponible.
+Attendre que la campagne BTC + ETH soit active. Ajouter `:compose.multi.yaml` à la fin de COMPOSE_FILE dans .env. Le service utilise l’image cryptrading:homelab de la campagne principale et lit son cache d’actualités. Sa date de fin est initialement alignée sur celle de cette campagne. Les modifications de durée sont ensuite indépendantes. L’arrêt du collecteur peut rendre le filtre indisponible.
 
 ```sh
 docker compose up -d multidevises
@@ -107,7 +107,7 @@ docker compose logs --tail 30 multidevises
 
 ## Activer le profil élargi des actualités
 
-Le profil initial utilise les flux de ai.homelab.toml et OpenRouter. Les onglets Intelligence artificielle et Sources, le classement hybride Ollama et la couverture de tout le panier nécessitent le profil élargi. Activer celui-ci sur les deux campagnes avant de créer des sessions manuelles pour que celles-ci héritent des paramètres. Les sessions manuelles existantes conservent leur profil initial.
+Le profil initial utilise les flux de ai.homelab.toml et OpenRouter. Le profil élargi nécessite les deux campagnes automatiques et exactement 24 symboles reconnus dans le panier automatique. Un panier de 10 à 23 actifs peut fonctionner sans ce profil. Les adresses Ollama et la clé sont lues par les services qui collectent les titres. Les onglets Intelligence artificielle et Sources, le classement hybride Ollama et la couverture de tout le panier nécessitent le profil élargi. Activer celui-ci sur les deux campagnes avant de créer des sessions manuelles pour que celles-ci héritent des paramètres. Les sessions manuelles existantes conservent leur profil initial.
 
 
 Le profil actif est indiqué dans les bilans journaliers et dans la page Actualités.
@@ -121,32 +121,14 @@ appels gratuits si des titres attendent un classement.
 docker compose run --rm --no-deps -T dashboard python - < scripts/activate_feeds.py
 ```
 
-Le script refuse l’activation si une position est ouverte ou si le profil est déjà installé. Pour activer le profil après vérification, exécuter `docker compose run --rm --no-deps -T dashboard python - --activate < scripts/activate_feeds.py`. Redémarrer les deux collecteurs de cours avec `docker compose --profile campaign restart campaign multidevises`. La surveillance est interrompue pendant ce redémarrage. Conserver les marqueurs datés avec les bases.
+La vérification seule ne modifie pas les marqueurs. Avec `--activate`, le script refuse l’activation si une position est ouverte ou si le profil est déjà installé. Pour activer le profil après vérification, exécuter `docker compose run --rm --no-deps -T dashboard python - --activate < scripts/activate_feeds.py`. Redémarrer les deux collecteurs de cours avec `docker compose --profile campaign restart campaign multidevises`. La surveillance est interrompue pendant ce redémarrage. Conserver les marqueurs datés avec les bases.
 
 ## Proxy inverse facultatif
 
-Le tunnel SSH suffit pour un usage privé. Pour un proxy authentifié, ajouter compose.npm.yaml à COMPOSE_FILE. Définir NPM_IP, NPM_ORIGIN (origine HTTPS exacte sans chemin), DASHBOARD_GATEWAY (passerelle du réseau Docker) et DASHBOARD_LAN_IP (adresse de l’hôte) dans .env. Restreindre le port au proxy autorisé. Vérifier la configuration avec `docker compose config --quiet` puis recréer dashboard. Le proxy doit remplacer les en-têtes transmis par le client et préserver le nom de domaine.
+Le tunnel SSH suffit pour un usage privé. Pour un proxy authentifié, ajouter compose.npm.yaml à COMPOSE_FILE. Définir NPM_IP, NPM_ORIGIN (origine HTTPS exacte sans chemin), DASHBOARD_GATEWAY (passerelle du réseau Docker) et DASHBOARD_LAN_IP (adresse de l’hôte) dans .env. Restreindre le port au proxy autorisé. Vérifier la configuration avec `docker compose config --quiet` puis recréer dashboard. Le proxy doit préserver le nom de domaine, transmettre le protocole HTTPS et remplacer X-Real-IP par l’adresse du client. L’application vérifie le proxy et n’autorise que les adresses clientes des réseaux privés configurés ou du réseau Tailscale pris en charge. Le tableau de bord ne fournit pas de comptes utilisateurs.
 
-## Comparateur, décisions et sources
+## Vérifier le fonctionnement
 
-Le comparateur aligne jusqu’à quatre sessions sur les heures de décision communes
-des 30 derniers jours. Les rendements sont recalés au premier relevé. Les ventes
-gagnantes sont comptées après commissions, y compris si l’achat précède la période.
-La référence achat-conservation répartit le capital à parts égales entre actifs
-sans rééquilibrage. Elle inclut frais et glissement mais ignore le spread et les
-minimums d’ordre. Les intervalles incomplets sont signalés dans la vue.
+Sélectionne la campagne dans l’en-tête. Contrôle les cotations et la collecte dans État des services. Après une décision horaire, consulte le Journal. Le [guide utilisateur](guide.fr.md) détaille les variantes et la lecture du comparateur.
 
-Dans Agents IA ou Journal, cliquer sur la paire d’une décision pour voir les
-valeurs mémorisées, les contrôles et les événements du même instant. Les anciennes
-décisions peuvent manquer d’informations sur le modèle et les articles associés.
-Le bilan des titres négatifs utilise les clôtures disponibles sur le panier de la
-session affichée et ne constitue pas un test contrôlé des modèles.
-
-Paramètres → Sources gère les flux communs. Les suggestions et ajouts démarrent
-désactivés. L’observation classe les titres sans veto. Standard applique la durée
-estimée. Renforcée double les durées des nouveaux titres négatifs, au maximum six
-heures. Un échec de lecture d’une source avec veto rend le filtre indisponible.
-Les changements sont datés dans la table source_changes de news.sqlite3.
-Les URL RSS ajoutées doivent servir directement du RSS ou Atom en HTTPS public,
-sans redirection. Telegram lit les textes des derniers messages publics visibles.
-Pour les comptes X, suivre le chapitre [Connecter X](guide.fr.md#x--connecter-x).
+Dans Paramètres → Sources, les ajouts commencent désactivés. Les modifications sont consignées dans la table `source_changes` de `news.sqlite3`. Les flux ajoutés doivent servir directement du RSS ou Atom en HTTPS public, sans redirection. Telegram lit les textes visibles des derniers messages publics. Pour X, suivre le chapitre [Connecter X](guide.fr.md#x--connecter-x).

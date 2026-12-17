@@ -10,7 +10,7 @@ RUN useradd --uid 10001 --create-home trader && mkdir data && chown trader:trade
 COPY --from=deps /app/.venv .venv
 COPY cryptrading/ cryptrading/
 COPY examples/demo.jsonl examples/demo.jsonl
-COPY ai.toml config.toml backtest.toml ./
+COPY ai.toml config.toml ./
 COPY scripts/container.py /app/container.py
 USER trader
 ENTRYPOINT ["python", "/app/container.py"]

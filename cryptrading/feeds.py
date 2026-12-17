@@ -142,7 +142,7 @@ def note(folder, end):
     data = json.loads(marker.read_text())
     if data["activated"] >= end:
         return []
-    from .backtest import iso
+    from .timeutils import iso
     return [f"Filtre d’actualités {data['version']} actif depuis le {iso(data['activated'])} UTC. "
             f"{len(data['symbols'])} actifs couverts par le filtre partagé. "
             "Les alertes négatives durent 1, 3 ou 6 heures après publication.",

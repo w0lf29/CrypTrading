@@ -229,7 +229,7 @@
   .layout .market .plot text {font-size:10px}
   .layout header .controls {margin:0;width:100%;justify-content:space-between}
   .layout .title {gap:5px}
-
+  
   .layout header:not(.front) h1 {order:2;width:100%}
   .layout .phoneBrand {font-size:clamp(20px,6.1vw,26px)}
   .layout .phoneBrand svg {width:27px}

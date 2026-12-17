@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 from contextlib import closing
 from decimal import Decimal as D
 from pathlib import Path
@@ -16,6 +17,12 @@ RULES = dict.fromkeys(CODES, Market(D(".001"), D("1"), D(".001"), D(".01")))
 
 
 class BasketTests(unittest.TestCase):
+    def test_follow_stops_at_cli_deadline(self):
+        with patch.object(multi.time, "monotonic", side_effect=[100, 100, 101]), \
+                patch.object(multi, "run_feed") as feed:
+            multi.follow(None, None, CODES, seconds=1)
+        feed.assert_called_once()
+
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory())) / "ai"
         self.cfg = Settings.load(Path("config.toml"))

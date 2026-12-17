@@ -10,11 +10,9 @@ from tempfile import TemporaryDirectory
 from cryptrading.__main__ import replay
 from cryptrading.engine import ClockRegression, Market, Quote, Settings, Simulator
 
+from tests.markets import MARKETS
+
 BTC, ETH = "BTC/EUR", "ETH/EUR"
-MARKETS = {
-    BTC: Market(D(".00006"), D(".45"), D("1e-8"), D(".1")),
-    ETH: Market(D(".002"), D(".45"), D("1e-8"), D(".01")),
-}
 BUY = {BTC: "achat"}
 
 

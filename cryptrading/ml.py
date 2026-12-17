@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import numpy as np
 
-from .backtest import stamp
+from .timeutils import stamp
 from .openrouter_provider import free_model
 from .engine import PAIRS
 from .strategy import HOUR
@@ -188,15 +188,6 @@ class Model:
     def predict(self, x):
         z = (np.asarray(x) - self.center) / self.scale
         return sigmoid(self.coef[0] + z @ self.coef[1:])
-
-    def score(self, data, end):
-        if data[0].ts < self.cutoff:
-            raise ValueError("Évaluation dans la fenêtre d'entraînement")
-        x, returns = samples(data, end)
-        y = (returns > 0).astype(float)
-        return dict(n=len(y), brier=float(np.mean((self.predict(x)-y)**2)),
-                    constant=float(np.mean((self.prior-y)**2)))
-
 
 @dataclass(frozen=True)
 class Decision:

@@ -111,7 +111,7 @@ def hourly_features(root, hour):
 
 
 def hourly_signals(root, hour, strategy="demo"):
-    """Les mêmes règles que dans le backtest, sur les clôtures disponibles."""
+    """Signaux sur les dernières bougies clôturées."""
     orders = {}
     if strategy != "demo":
         return {p: side for p, f in hourly_features(root, hour).items()

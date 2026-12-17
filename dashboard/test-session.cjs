@@ -58,6 +58,14 @@ const path = require("node:path");
     await page.locator('nav button[title="Agents IA"]').click();
     await page.locator(".agents").waitFor();
     assert.equal(await page.getByLabel("Paire Kraken",{exact:true}).count(),0);
+    for (const [mode, pair] of [
+      ["BTC + ETH", "ETH/EUR"], ["Multicrypto", "XRP/EUR"],
+      ["BTC + ETH", "ETH/EUR"], ["Multicrypto", "XRP/EUR"],
+    ]) {
+      await swap(mode);
+      assert.deepEqual(await page.locator(".agents h2").allTextContents(), ["Analyse de " + pair]);
+      assert.equal(await page.locator(".events").count(), 1);
+    }
     await page.locator('.basket-grid button[aria-label="ETH/EUR"]').click();
     await page.locator('nav button[title="Vue d’ensemble"]').click();
     assert.equal(await page.locator(".marketpair").innerText(), "ETH/EUR");
@@ -90,6 +98,9 @@ const path = require("node:path");
     }
     await page.locator('nav button[title="Actualités"]').click();
     await page.locator('nav button[title="Paramètres"]').click();
+    await page.locator(".generalgrid").waitFor();
+    assert.equal(await page.locator('.settingtabs [aria-pressed=true]').innerText(), "Général");
+    await page.locator(".settingtabs").getByText("Intelligence artificielle").click();
     await page.getByLabel("Modèle local",{exact:true}).waitFor();
     assert(await page.getByLabel("Modèle local",{exact:true}).locator("option").count() > 0);
     await page.getByText("Sessions et risque", {exact:true}).click();

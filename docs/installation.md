@@ -12,7 +12,9 @@ uv sync --frozen
 
 ## Préparer le tableau de bord
 
-Les bases, modèles entraînés et historiques sont privés et exclus des sources. Sur une installation neuve, préparer les données **avant** de lancer Docker. Prévoir une connexion Internet, de l’espace pour les archives et une couverture suffisante des dates de backtest.toml.
+Le tableau de bord démarre sans données. Pour utiliser le duo BTC + ETH en EUR ou démarrer les campagnes Docker, prépare le modèle statistique et les cours sur la machine de ton choix. Exécute les trois premières commandes avant de lancer Docker. La quatrième lance le serveur natif uniquement.
+
+Pour un panier personnalisé ou le duo USD sur le serveur natif, le formulaire prépare les données récentes directement auprès de Kraken. Il faut une connexion réseau et suffisamment d’observations pour entraîner le modèle.
 
 ```sh
 .venv/bin/python -m scripts.kraken_archive
@@ -29,7 +31,7 @@ Le tableau de bord permet de piloter les simulations et les fournisseurs partag�
 
 ## Interface et stockage
 
-Le graphique de marché utilise les clôtures horaires et volumes de Kraken. Quand le suivi reçoit les cours, le prix courant est le milieu entre achat et vente. Les graphiques de portefeuille utilisent les relevés horaires communs aux cinq variantes, dans la limite de 2 160 relevés. Le journal affiche les 168 dernières décisions horaires et les 200 derniers événements par variante. Les historiques complets restent dans les bases SQLite. La vue Backtests affiche les rapports déjà calculés, y compris les scénarios à coûts dégradés.
+Le graphique de marché utilise les clôtures horaires et volumes de Kraken. Quand le suivi reçoit les cours, le prix courant est le milieu entre achat et vente. Les graphiques de portefeuille utilisent les relevés horaires communs aux cinq variantes, dans la limite de 2 160 relevés. Le journal affiche les 168 dernières décisions horaires et les 200 derniers événements par variante. Les historiques complets restent dans les bases SQLite.
 
 Les paramètres des sessions créées dans l'interface se trouvent dans `data/ai/<session>/<stratégie>/risque.toml`, à côté du journal des commandes `commandes.jsonl` et du journal du processus `suivi.log`. Pour retrouver une telle session depuis le terminal, préciser également son fichier de configuration.
 
@@ -37,7 +39,9 @@ Les paramètres des sessions créées dans l'interface se trouvent dans `data/ai
 .venv/bin/python -m cryptrading --config data/ai/essai/croisement/risque.toml ai-status --session essai --strategy croisement
 ```
 
-Les fichiers React compilés, les icônes et la police sont servis localement. Node.js n'est utile que pour modifier l'interface. Après modification des sources dans `dashboard/`, exécuter `npm ci --prefix dashboard` puis `npm --prefix dashboard run build` et recharger l'onglet. Les tests de l'API utilisent HTTPX en mémoire.
+Le nom affiché peut être différent du nom du dossier. Renommer une session ne déplace pas les fichiers. Le mode, les paires et la devise restent ceux de la création. Le tableau de bord sert les scripts, les styles et les polices localement.
+
+Pour une **session manuelle**, `duree.json` conserve le premier démarrage et la durée totale. Pour une **campagne automatique**, `campagne.json` conserve les bornes. Les rapports sont accessibles depuis la vue d’ensemble. Chaque portefeuille possède sa propre base SQLite. Les sessions partagent le fichier de collecte `data/ai/news.sqlite3`.
 
 ## Simulateur en ligne de commande
 
@@ -65,7 +69,7 @@ Après préparation des données et configuration du fournisseur, lancer les com
 .venv/bin/python -m cryptrading ai-run --strategy croisement
 ```
 
-Le suivi actualise ensuite les titres en arrière-plan. Utiliser Ctrl+C pour arrêter ou ajouter `--seconds 60` pour limiter le suivi de marché. L'arrêt attend la fin de la requête RSS ou Ollama en cours. Les stops fictifs dépendent de la réception des prix. Dans un autre terminal, consulter le bilan avec la même stratégie et le même nom de session.
+La commande `ai-news` effectue un passage. Elle est facultative. Chaque suivi manuel lancé par `ai-run` actualise les titres en arrière-plan. Utiliser Ctrl+C pour arrêter ou ajouter `--seconds 60` pour limiter le suivi de marché. L'arrêt attend la fin de la requête RSS ou Ollama en cours. Les stops fictifs dépendent de la réception des prix. Dans un autre terminal, consulter le bilan avec la même stratégie et le même nom de session.
 
 ```sh
 .venv/bin/python -m cryptrading ai-status --strategy croisement
@@ -81,65 +85,28 @@ Les variantes partagent les mêmes cotations, le même moteur de risque et les m
 | Actualités | Collecte valide et aucune alerte négative récente sur l'actif ou le marché |
 | Complet | Les conditions des variantes coûts et actualités sont réunies |
 
-Les agents filtrent uniquement les entrées issues de la stratégie. Ils ne créent aucun ordre, ne relèvent aucune limite et n'empêchent ni une sortie ni un stop. Le filtre directionnel est une comparaison exploratoire ajoutée après le constat d'inactivité du filtre de coûts.
+Les agents filtrent uniquement les entrées issues de la stratégie. Ils ne créent aucun ordre, ne relèvent aucune limite et n'empêchent ni une sortie ni un stop.
 
 Les cinq bases SQLite sont dans `data/ai/<session>/<stratégie>/`. La session par défaut s'appelle `suivi`. Les tables `decisions` et `journal` gardent respectivement les probabilités, marges et refus par heure puis les événements du simulateur. Le recul horaire est calculé sur les valeurs enregistrées aux décisions. Les gains manqués et les pertes évitées comptent les opérations clôturées par la référence dont l'entrée sur la même paire et la même heure a été bloquée. Un refus peut modifier les opérations suivantes.
 
 
 Pour conserver une comparaison après modification du modèle, utiliser un autre nom avec `--session essai2`. Conserver une copie du modèle initial pour pouvoir relire la session.
 
-### Modèle statistique
+## Données et modèle statistique
 
-```sh
-.venv/bin/python -m cryptrading ai-train
-.venv/bin/python -m cryptrading ai-backtest
-```
+**Duo EUR.** La commande `python -m scripts.kraken_archive` lit les séries horaires XBTEUR et ETHEUR dans les archives Kraken en cinq parties. Elle écrit deux Parquet dans `data/archive`. Si l’hébergeur change le découpage ou refuse les lectures partielles, vérifie le message d’erreur avant de continuer. La commande `history` alimente un autre répertoire, `data/history`, pour les cotations récentes.
 
-Ces commandes fonctionnent hors ligne si les Parquet requis sont présents. Elles remplacent le modèle ou le rapport courant. L'entraînement utilise les archives de 2022 à 2025 et écarte les cibles incomplètes ou dépassant la date de séparation. La régression logistique régularisée utilise huit variables, dont les écarts entre moyennes, la distance aux extrêmes récents, le RSI et l'identité de la paire. La cible est la hausse brute entre l'ouverture suivante et la clôture 24 heures plus tard. Le fichier `data/ai/model.json` contient les paramètres numériques et les moyennes calculées à l'entraînement.
+La commande `ai-train` fonctionne hors ligne avec ces deux archives. Elle exige les 203 heures précédant le 1er janvier 2022 UTC, les bornes de la période 2022–2025 incluse et rejette les interruptions de plus de six heures. Elle remplace `data/ai/model.json`. Conserve une copie avant de réentraîner un modèle utilisé par des sessions existantes. Le contrôle de compatibilité refuse la reprise si l’empreinte a changé.
 
-L'agent de décision pondère les amplitudes moyennes historiques des hausses et baisses par la probabilité prévue, puis applique les frais, le glissement et l'écart achat-vente sur un aller-retour théorique. Cette estimation simplifiée ignore les sorties anticipées. Le simulateur applique les règles de sortie réelles de chaque stratégie. Le score de Brier mesure la moyenne des erreurs quadratiques des probabilités. Plus il est bas, meilleure est la prévision.
+**Paniers personnalisés et duo USD.** La préparation récupère les séries horaires récentes par marché. Elle requiert au moins 600 bougies par série, dont 203 consécutives en fin de fenêtre, puis au moins 250 observations exploitables par paire. La validation réserve les 72 dernières heures et le modèle final est réajusté sur les données disponibles. Une série courte, trouée ou déséquilibrée peut être refusée. Le modèle du panier et les cours sont conservés dans le dossier de la session.
 
-La première fenêtre reprend janvier à septembre 2026, déjà étudiés en phase 2. La deuxième utilise du 26 novembre au 15 décembre 2026 inclus dans `data/history`, avec 203 heures de préparation. Ces dates sont ajustables dans [ai.toml](../ai.toml). Sur une nouvelle installation, il faut disposer des bougies correspondantes ou définir une nouvelle fenêtre couverte par les données locales. L'option globale `--ai-config autre.toml` se place avant la commande.
+**Calcul.** Le modèle local est une régression logistique à huit variables. La cible est la hausse brute entre l’ouverture et la clôture de la 24ᵉ heure. Les observations dont la cible est incomplète sont exclues. Le filtre Coûts combine la probabilité et les amplitudes moyennes historiques des hausses et baisses. Il déduit l’écart achat-vente, le glissement et les frais d’un aller-retour théorique. Les sorties anticipées restent possibles.
 
-## Backtests
-
-
-```sh
-# Étude hors ligne. Le test final reste exclu par défaut.
-.venv/bin/python -m cryptrading backtest
-
-# Reproduire aussi le test final, sans toucher à la base de simulation
-.venv/bin/python -m cryptrading backtest --final
-
-# Suivi fictif sur les cours courants, avec un portefeuille distinct par stratégie
-.venv/bin/python -m cryptrading --db data/cassure.sqlite3 run --auto --strategy cassure
-.venv/bin/python -m cryptrading --db data/croisement.sqlite3 run --auto --strategy croisement
-```
-
-Le fichier [backtest.toml](../backtest.toml) fixe les dates UTC, les contraintes de marché, l’écart achat-vente et le multiplicateur de coûts. La configuration de risque est celle du simulateur. Les options `--plan`, `--history` et `--output` après `backtest` permettent de changer de paramètres, de données et de destination. Chaque exécution remplace les rapports des périodes demandées dans le dossier choisi.
-
-### Règles fixées avant le test final
-
-Chaque heure, le moteur utilise les 203 dernières heures clôturées sans interruption. Il extrait les clôtures 4 h alignées sur minuit UTC. Les deux stratégies n'achètent que si la moyenne mobile simple des 20 dernières clôtures 4 h dépasse celle des 50 dernières. Elles vendent dès que ce filtre devient défavorable.
-
-| Stratégie | Entrée supplémentaire requise | Autre sortie |
-|---|---|---|
-| Cassure | Clôture 1 h supérieure au plus haut des 48 heures précédentes | Clôture sous le plus bas des 24 heures précédentes |
-| Croisement | La moyenne 12 h franchit la moyenne 36 h à la hausse et le RSI de Cutler sur 14 variations dépasse 50 | Moyenne 12 h inférieure ou égale à la moyenne 36 h |
-
-Le moteur de risque garde le dernier mot. Les ordres du backtest sont simulés à l'ouverture suivant la clôture du signal. Le suivi direct utilise la première cotation fraîche après réception des données, y compris en cas de démarrage en cours d’heure. Le backtest vérifie les stops à l'ouverture puis à l'aide du plus bas horaire. Une ouverture sous le seuil utilise le prix d'ouverture. Sinon, le franchissement est compté au seuil en fin de bougie, avant glissement et frais. L’ordre des transactions intra-horaires et la profondeur du carnet restent inconnus.
-
-Les trous ne sont pas comblés. Un trou bloque les signaux jusqu'à reconstruction de la fenêtre complète. Les stops restent surveillés pour les actifs cotés. Au-delà de six heures manquantes consécutives, le test s’arrête. Le comparatif inclut les euros sans rendement et l'achat-conservation de deux positions dimensionnées par les mêmes budgets initiaux, sans stop. Le rapport donne aussi une estimation ajustée à l'exposition moyenne observée, uniquement à titre descriptif.
-
-Chaque période repart du capital initial avec un portefeuille vide. Les cours antérieurs servent uniquement au calcul des indicateurs. Toutes les positions sont vendues à la fin de chaque période. Les périodes d'étude et de test sont indépendantes. Les résultats de 2026 sont désormais connus. Une nouvelle stratégie ajustée sur ces résultats nécessitera une autre période de validation.
-
-### Reconstituer les données sur une nouvelle installation
-
-Lancer `.venv/bin/python -m scripts.kraken_archive` depuis la racine pour lire les deux CSV horaires dans les [archives publiques de Kraken](https://support.kraken.com/articles/360047124832-downloadable-historical-ohlcvt-open-high-low-close-volume-trades-data). L'import utilise des requêtes HTTP partielles, vérifie les CRC des CSV et écrit les deux fichiers Parquet. La version utilisée se termine le 30 septembre 2026, avec les CRC `93dbf864` pour XBTEUR et `fa10aefa` pour ETHEUR. Le découpage public en cinq parties peut évoluer. Les historiques récents de `data/history` restent séparés.
+Le seuil de marge est défini par `min_edge_pct`. Les anciennes dates `recent_start` et `recent_end` restent dans les fichiers IA pour la compatibilité des empreintes. Elles ne pilotent ni l’entraînement ni la durée des sessions. Place l’option globale `--ai-config autre.toml` avant la commande.
 
 ## Décisions et risque
 
-Sans option `--strategy`, le mode automatique garde la règle de démonstration de la phase 1. Il compare la clôture et l'ouverture de l'heure précédente. Une hausse propose un achat, une baisse une vente, une égalité ne produit aucun ordre. Le moteur mémorise l'heure évaluée, y compris en cas de refus. Deux bougies consécutives clôturées sont requises pour chaque paire dans ce mode.
+Sans option `--strategy`, le mode automatique garde la règle de démonstration du simulateur individuel. Il compare la clôture et l'ouverture de l'heure précédente. Une hausse propose un achat, une baisse une vente, une égalité ne produit aucun ordre. Le moteur mémorise l'heure évaluée, y compris en cas de refus. Deux bougies consécutives clôturées sont requises pour chaque paire dans ce mode.
 
 Pour tester un aller-retour isolé, exécuter les deux commandes successivement.
 
@@ -160,7 +127,7 @@ Pour tester un aller-retour isolé, exécuter les deux commandes successivement.
 
 ## Historique et persistance
 
-Les cotations arrivent par [WebSocket v2](https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker). Les positions, frais, limites, suspensions et décisions sont stockés dans `data/paper.sqlite3`. Un seul processus de suivi peut utiliser le même portefeuille à la fois. Les horodatages internes sont en UTC, l'affichage en heure de Paris.
+Les cotations arrivent par [WebSocket v2](https://docs.kraken.com/exchange/api-reference/spot-websocket-v2/ticker). Pour le simulateur individuel, les positions, frais, limites et suspensions sont stockés dans `data/paper.sqlite3`. Un seul processus de suivi peut utiliser le même portefeuille à la fois. Les horodatages internes sont en UTC, l’affichage du tableau de bord en heure de Paris. Les bilans journaliers changent de jour à minuit UTC.
 
 ```sh
 # Créer ou actualiser les quatre fichiers Parquet de data/history

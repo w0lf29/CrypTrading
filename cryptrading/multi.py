@@ -127,10 +127,12 @@ def run_feed(group, folder, codes, pool, done, stop):
             show_events(events)
 
 
-def follow(group, folder, codes, *, should_stop=None):
+def follow(group, folder, codes, *, should_stop=None, seconds=None):
+    deadline = time.monotonic() + seconds if seconds else None
     done = Event()
     def stopped():
-        return done.is_set() or (should_stop and should_stop())
+        return (done.is_set() or (deadline is not None and time.monotonic() >= deadline)
+                or (should_stop and should_stop()))
 
     with ThreadPoolExecutor(max_workers=1) as pool:
         try:
@@ -139,7 +141,7 @@ def follow(group, folder, codes, *, should_stop=None):
                     run_feed(group, folder, codes, pool, done, stopped)
                 except ERRORS as exc:
                     print("Reconnexion multidevises ·", exc, flush=True)
-                    done.wait(5)
+                    done.wait(5 if deadline is None else min(5, max(0, deadline - time.monotonic())))
         finally:
             done.set()
 
@@ -171,7 +173,7 @@ def run():
                     run_feed(group, folder, codes, pool, done, stop)
                 except ERRORS as exc:
                     print("Reconnexion multidevises ·", exc, flush=True)
-                    done.wait(5)
+                    done.wait(5 if deadline is None else min(5, max(0, deadline - time.monotonic())))
         finally:
             done.set()
             watcher.result()

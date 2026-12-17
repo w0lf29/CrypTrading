@@ -7,7 +7,6 @@ import {
   BrainCircuit,
   Newspaper,
   ScrollText,
-  ChartNoAxesCombined,
   ShieldCheck,
   RefreshCw,
   Play,
@@ -38,10 +37,9 @@ import "./theme.css";
 import "./edition.css";
 import {t, language, themePreference, applyTheme} from "./preferences";
 import Guide from "./Guide";
-const routes=["accueil","portefeuilles","agents","actualites","journal","backtests","parametres","comparateur","sessions","services","documentation"];
 function readRoute(){
   const [name,section,mode]=location.hash.slice(1).split("/");
-  return {page:Math.max(0,routes.indexOf(name)),section:section||"general",newMode:mode==="multi"?"multi":"duo"};
+  return {page:Object.hasOwn(nav,name)?name:"accueil",section:section||"general",newMode:mode==="multi"?"multi":"duo"};
 }
 const fmt = (n, d = 2) =>
   (Math.abs(+n) < 0.5 * 10 ** -d ? 0 : Number(n)).toLocaleString(language==="en"?"en-GB":"fr-FR", {
@@ -112,19 +110,18 @@ const color = (v) => (v < 0 ? "red" : v > 0 ? "green" : "");
 const pairs = ["BTC/EUR", "ETH/EUR"];
 const palette = ["#83adff", "#ab92ff", "#f2bf6a", "#59cae8", "#41dfb7"];
 const icons = [Layers, TrendingUp, Scale, Newspaper, BrainCircuit];
-const nav = [
-  [t("Vue d’ensemble"), LayoutDashboard],
-  [t("Portefeuilles"), Wallet],
-  [t("Agents IA"), BrainCircuit],
-  [t("Actualités"), Newspaper],
-  [t("Journal"), ScrollText],
-  ["Backtests", ChartNoAxesCombined],
-  [t("Paramètres"), Settings],
-  [t("Comparateur"), GitCompare],
-  ["Sessions", Layers],
-  [t("État des services"), Activity],
-  ["Documentation", BookOpen],
-];
+const nav = {
+  accueil: [t("Vue d’ensemble"), LayoutDashboard],
+  portefeuilles: [t("Portefeuilles"), Wallet],
+  comparateur: [t("Comparateur"), GitCompare],
+  agents: [t("Agents IA"), BrainCircuit],
+  actualites: [t("Actualités"), Newspaper],
+  journal: [t("Journal"), ScrollText],
+  sessions: ["Sessions", Layers],
+  services: [t("État des services"), Activity],
+  parametres: [t("Paramètres"), Settings],
+  documentation: ["Documentation", BookOpen],
+};
 const details = [
   t("Règles techniques seules"),
   t("Probabilité de hausse supérieure à 50 %"),
@@ -736,7 +733,7 @@ function Agents({ state, pair, go, full = false }) {
           )
         ? t("Positif")
         : t("Neutre");
-  const decision = !row
+  const decision = row?.unavailable ? t("Indisponible") : !row
     ? t("En attente")
     : row.blocked
       ? t("Refusé")
@@ -748,7 +745,7 @@ function Agents({ state, pair, go, full = false }) {
       <Head
         title={full ? (enUI ? "Analysis of " : "Analyse de ") + pair : t("Agents IA")}
         action={full ? null : t("Détails")}
-        onClick={() => go(2)}
+        onClick={() => go("agents")}
       />
       <div className="agent">
         <div className="agenttitle">
@@ -820,7 +817,7 @@ function Agents({ state, pair, go, full = false }) {
             {decision}
           </Badge>
         </div>
-        {full && (
+        {full && (row?.unavailable ? <p>{t("Cotation ou historique indisponible")}</p> :
           <p>
             {t("Variante Complet · signal technique")} {row?.signal ? label(row.signal) : t("Aucun")}.{" "}
             {(row?.blocked && t(row.blocked)) ||
@@ -851,7 +848,7 @@ function PortfolioTable({ state, select, go, full }) {
         title={full ? (enUI ? "Net results by strategy" : "Résultats nets par variante") : (enUI?"Strategies":"Stratégies")}
         hint={state.portfolios.length || null}
         action={full ? null : t("Tout voir")}
-        onClick={() => go(1)}
+        onClick={() => go("portefeuilles")}
       />
       {state.portfolios.length ? (
         <div className="scroll">
@@ -1029,8 +1026,8 @@ function News({ state, go, full = false }) {
     <section className="card news">
       <Head
         title={full ? t("Titres analysés") : t("Actualités")}
-        action={full ? t("Gérer les sources") : t("Tout voir")}
-        onClick={() => full?go(6,"sources"):go(3)}
+        action={full ? (state.relay ? t("Gérer les sources") : null) : t("Tout voir")}
+        onClick={() => full?go("parametres","sources"):go("actualites")}
       />
       {full && (
         <div className="toolbar">
@@ -1119,14 +1116,14 @@ function explain(r) {
           : t("Aucun signal");
 }
 function useRead(path, version=0){
-  const [data,set]=useState(null);
+  const [result,set]=useState(null);
   useEffect(()=>{
     let live=true;
-    set(null);
-    api(path).then(x=>live && set(x)).catch(e=>live && set({error:e.message}));
+    const save=data=>{ if(live) set({path,version,data}); };
+    api(path).then(save).catch(e=>save({error:e.message}));
     return ()=>{live=false};
   },[path,version]);
-  return data
+  return result?.path===path && result.version===version ? result.data : null;
 }
 function Decision({state,row}){
   const money=formatMoney(state.currency);
@@ -1157,7 +1154,7 @@ function AlertReview({state}){
     <div className="toolbar"><Tabs value={group} onChange={setGroup} options={[["model",t("Par modèle")],["url",t("Par source")]]}/></div>
     {!grouped.size?<Empty>{rows?.error||t("Aucun titre négatif avec six heures de recul sur ce panier.")}</Empty>:
       <div className="scroll"><table><thead><tr><th>{group==="model"?t("Modèle"):"Source"}</th><th>{t("Titres")}</th><th>{t("Suivis d’une baisse")}</th><th>{t("Variation moyenne à 6 h")}</th></tr></thead>
-      <tbody>{[...grouped.values()].sort((a,b)=>b.negative/b.n-a.negative/a.n).map(g=><tr key={g.key}><td>{group==="url"?state.news.sources.find(s=>s.source===g.key)?.name||g.key:g.key}</td><td>{g.n}</td><td>{fmt(100*g.negative/g.n,1)} %</td><td>{pct(g.sum/g.n)}</td></tr>)}</tbody></table></div>}
+      <tbody>{[...grouped.values()].sort((a,b)=>b.negative/b.n-a.negative/a.n).map(g=><tr key={g.key}><td>{group==="url"?state.news.sources?.find(s=>s.source===g.key)?.name||g.key:g.key}</td><td>{g.n}</td><td>{fmt(100*g.negative/g.n,1)} %</td><td>{pct(g.sum/g.n)}</td></tr>)}</tbody></table></div>}
     <p className="fine">{modes[state.mode]} {t("· clôture horaire suivant le classement puis six heures plus tard. Moyenne des actifs concernés, y compris les titres en observation. Les modèles ont traité des titres différents. Les anciennes analyses peuvent indiquer uniquement le fournisseur.")}</p>
   </section>
 }
@@ -1180,7 +1177,7 @@ function Comparison({state}){
       <div className="choices">{[...keys,...state.sessions.filter(k=>!keys.includes(k))].map(k=><button key={k} aria-label={title(k)} aria-pressed={keys.includes(k)} disabled={keys.includes(k)?keys.length===1:keys.length>=4} onClick={()=>{choose(keys.includes(k)?keys.filter(x=>x!==k):[...keys,k]);mute([])}}>{keys.includes(k)?<b>{keys.indexOf(k)+1}</b>:<Plus size={14}/>}{title(k)}</button>)}</div></details>
       <div className="comparelegend">{keys.map((k,i)=><span key={k}><b>{i+1}</b>{title(k)}</span>)}</div>
       {!rows.length?<Empty>{data?.error||(!data?t("Chargement…"):t("Deux relevés communs sont nécessaires. Retire les sessions sans historique."))}</Empty>:<>
-        <p className="fine">{stamp(times[0])} → {stamp(times.at(-1))} · {times.length} {t("relevés communs ·")} {times.at(-1)-times[0]<hours*3600?t("Historique partiel"):t("Période complète")}</p>
+        <p className="fine">{stamp(times[0])} → {stamp(times.at(-1))} · {times.length} {t("relevés communs ·")} {times.length < hours+1?t("Historique partiel"):t("Période complète")}</p>
         <Plot percent times={times} series={selected.map(r=>({name:r.short,values:r.values,tint:r.tint,dash:["","6 4","2 4","9 3 2 3"][r.no-1]}))}/>
         <p className="fine">{t("Sélectionne les lignes du tableau pour masquer ou afficher une courbe. Le numéro identifie la session.")}</p>
       </>}
@@ -1189,7 +1186,7 @@ function Comparison({state}){
       <div className="scroll"><table className="ranking"><thead><tr>{[t("Session · portefeuille"),t("Rendement"),t("Repli max."),t("Opérations"),t("Ventes gagnantes"),t("Frais")].map(x=><th key={x}>{x}</th>)}</tr></thead>
         <tbody>{rows.map(r=><tr key={r.id}>
           <td><button aria-pressed={!muted.includes(r.id)} disabled={selected.length===1&&selected[0]===r} onClick={()=>mute(muted.includes(r.id)?muted.filter(x=>x!==r.id):[...muted,r.id])}><i style={{borderColor:r.tint,borderStyle:r.no===1?"solid":r.no===2?"dashed":"dotted"}}/>{r.short}</button></td>
-          <td data-label={t("Rendement")} className={color(r.values.at(-1))}>{pct(r.values.at(-1))}</td><td data-label={t("Repli max.")}>{pct(r.draw)}</td><td data-label={t("Opérations")}>{r.count??"—"}</td><td data-label={t("Ventes gagnantes")}>{r.win==null?"—":fmt(r.win,1)+" % · "+r.closed+" ventes"}</td><td data-label={t("Frais")}>{r.fees==null?"—":formatMoney(state.baskets?.[r.key]?.[0]?.split("/")[1])(r.fees, 2)}</td>
+          <td data-label={t("Rendement")} className={color(r.values.at(-1))}>{pct(r.values.at(-1))}</td><td data-label={t("Repli max.")}>{pct(r.draw)}</td><td data-label={t("Opérations")}>{r.count??"—"}</td><td data-label={t("Ventes gagnantes")}>{r.win==null?"—":fmt(r.win,1)+" % · "+r.closed+(enUI?" sales":" ventes")}</td><td data-label={t("Frais")}>{r.fees==null?"—":formatMoney(state.baskets?.[r.key]?.[0]?.split("/")[1])(r.fees, 2)}</td>
         </tr>)}</tbody></table></div>
         <p className="fine">{t("Base au premier relevé commun. Le repli maximal est calculé sur les valeurs horaires. Le taux de réussite porte sur les ventes clôturées, frais inclus. Achat-conservation simule une répartition égale entre actifs avec frais et glissement à l’entrée et à la sortie, hors spread. La référence est omise si les cours sont incomplets.")}</p>
     </section>}
@@ -1226,7 +1223,7 @@ function SourceManager({state,refresh}){
     <section className="card"><Head title={t("Sources et fiabilité")} hint={data.items.filter(s=>s.enabled).length+" "+t("actives")}/>
     <p className="fine">{t("Observation conserve les titres sans bloquer les achats. Standard applique les alertes. Renforcée double la durée des nouvelles alertes, dans la limite de six heures. Un flux actif avec alertes en échec suspend les achats des variantes Actualités et Complet.")}</p>
     {data.items.map(s=>{
-      const check=state.news.sources.find(x=>x.source===s.url);
+      const check=state.news.sources?.find(x=>x.source===s.url);
       return <div className="sourceedit" key={s.url}>
         <button className="ctswitch" role="switch" aria-label={s.name} aria-checked={s.enabled} disabled={pending||s.channel==="x"&&!data.x&&!s.enabled} onClick={()=>save({...s,enabled:!s.enabled})}><span/></button>
         <div><strong>{s.name}</strong> <span className="caption">· {t(s.kind)}</span>
@@ -1251,7 +1248,7 @@ function ServiceStatus({state}){
       ...(r?[["Ollama",!r.enabled?t("Désactivé"):r.online?r.model+" · "+(r.host===r.tail?"Tailscale":t("Réseau local")):t("Indisponible"),r.online]]:[]),
       ...(state.router?.paid?[["OpenRouter",state.router.model+" · "+(n.paid_calls||0)+(language==="en"?" paid calls":" appels payants"),state.openrouter_configured&&n.paid_calls<state.router.paid_limit]]:[]),
       ...(n.quota?[["OpenRouter",n.quota.used+" / "+n.quota.limit+t(" appels UTC"),state.openrouter_configured&&n.quota.used<n.quota.limit]]:[]),
-
+      
     ].map(([name,value,ok],i)=><div className="service" key={i}><b>{name}</b><span className={ok?"green":"amber"}>{value}</span></div>)}
     {!!n.sources?.length && <Head title={enUI ? "News feeds" : "Flux d’actualités"}/>}
     {(n.sources||[]).map(s=><div className="service" key={s.name}><b>{s.name}</b>
@@ -1378,135 +1375,6 @@ function Journal({ state, agents = false }) {
     </section>
   );
 }
-function Backtests() {
-  const [all, setAll] = useState(null),
-    [period, setPeriod] = useState("final"),
-    [stress, setStress] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => {
-    api("backtests")
-      .then(setAll)
-      .catch((e) => setError(e.message));
-  }, []);
-  const b = all?.[period],
-    cost = stress ? "dégradé" : "normal",
-    ai = period === "ai";
-  const rows = ai
-    ? all?.ai?.filter((r) => r.scenario === (stress ? "dégradés" : "normaux"))
-    : b?.stats?.filter((r) => r.scenario === cost);
-  return (
-    <>
-      <div className="toolbar top">
-        <Tabs
-          value={period}
-          onChange={setPeriod}
-          options={[
-            ["etude", t("Étude")],
-            ["final", t("Test final")],
-            ["ai", t("Filtres IA")],
-          ]}
-        />
-        <Tabs
-          value={stress}
-          onChange={setStress}
-          options={[
-            [false, t("Coûts normaux")],
-            [true, t("Dégradés")],
-          ]}
-        />
-      </div>
-      {error || !rows?.length ? (
-        <Empty>
-          {error || (!all ? t("Chargement…") : <span className="report-help">
-            <strong>{t("Aucun rapport disponible")}</strong>
-            {enUI ? "Run a backtest on the server to see the results here." : "Lance un backtest sur le serveur pour afficher ses résultats ici."}
-            <a href="#documentation/installation">{enUI ? "View commands (FR)" : "Voir les commandes"}</a>
-          </span>)}
-        </Empty>
-      ) : (
-        <>
-          {!ai && (
-            <section className="card performance">
-              <Head title={t("Rendement net cumulé")} />
-              <div className="legend">
-                {rows.map((r, i) => (
-                  <span key={i} style={{ "--dot": palette[i] }}>
-                    {label(r.strategy)}
-                  </span>
-                ))}
-                <span>
-                  {b.config.start.slice(0, 10)} →{" "}
-                  {b.config.end_exclusive.slice(0, 10)} exclu
-                </span>
-              </div>
-              <Plot
-                percent
-                times={b.curves.map((r) => Date.parse(r.close_utc) / 1000)}
-                series={rows.map((r, i) => ({
-                  name: label(r.strategy),
-                  tint: palette[i],
-                  values: b.curves.map(
-                    (c) =>
-                      (c[cost + "_" + r.strategy] / b.config.config.capital -
-                        1) *
-                      100,
-                  ),
-                }))}
-              />
-            </section>
-          )}
-          <section className="card">
-            <Head title={t("Résultats après frais")} />
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      ...(ai ? [t("Période"), t("Filtre")] : []),
-                      t("Stratégie"),
-                      t("Valeur finale"),
-                      "Net",
-                      t("Recul maximal"),
-                      t("Frais"),
-                      t("Allers-retours"),
-                    ].map((k) => (
-                      <th key={k}>{k}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      {ai && (
-                        <>
-                          <td>{r.period}</td>
-                          <td>{label(r.variant)}</td>
-                        </>
-                      )}
-                      <td>{label(r.strategy)}</td>
-                      <td>{money(r.final_eur, 2)}</td>
-                      <td className={color(+r.net_pct)}>
-                        {pct(r.net_pct, ai ? 3 : 2)}
-                      </td>
-                      <td>{pct(r.drawdown_pct)}</td>
-                      <td>{money(r.fees_eur, 2)}</td>
-                      <td>{r.round_trips}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="notice">
-              {ai
-                ? t("Les variantes sans transaction restent en euros. Les actualités sont évaluées en direct uniquement.")
-                : t("Les performances historiques ne garantissent pas les résultats futurs.")}
-            </p>
-          </section>
-        </>
-      )}
-    </>
-  );
-}
 const fields = [
   ["capital", t("Capital initial"), "€"],
   ["max_eur", t("Plafond engagé"), "€"],
@@ -1597,7 +1465,7 @@ function RouterSettings({state,refresh,notify,onPaid}) {
 }
 
 function GeneralSettings({state}){
-  const [theme,choose]=useState(themePreference);
+  const [theme,choose]=useState(()=>localStorage.getItem("ct-theme") || themePreference);
   const [lang,setLang]=useState(language);
   return <div className="generalgrid">
     <section className="card padded preferences">
@@ -1616,8 +1484,12 @@ function GeneralSettings({state}){
           choose(e.target.value);applyTheme(e.target.value);localStorage.setItem("ct-theme",e.target.value);
         }}><option value="dark">{t("Sombre")}</option><option value="light">{t("Clair")}</option><option value="system">{t("Système")}</option></select>
       </label>
+    </section>
+    <section className="card padded preferences">
+      <h2>{enUI ? "About CrypTrading" : "À propos de CrypTrading"}</h2>
       <div className="statline">Version <b>CrypTrading · {state.version}</b></div>
       <div className="statline">{t("Fuseau horaire")} <b>Europe/Paris</b></div>
+      <a href="#documentation/parametres"><BookOpen size={16}/>{enUI?"Settings guide":"Guide des paramètres"}</a>
     </section>
   </div>
 }
@@ -1894,14 +1766,14 @@ function Risk({ state, submit, busy, mode, setMode, progress }) {
                 >
                   {Object.keys(state.providers).map((k) => (
                     <option key={k} value={k}>
-                      {k === "openrouter" && state.relay?.enabled ? t("Ollama + OpenRouter gratuit") : label(k)}
+                      {label(k)}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
                 {t("Modèle")}
-                <input value={provider === "openrouter" && state.relay?.enabled ? state.relay.model : state.providers[provider] || ""} readOnly />
+                <input value={(provider === "openrouter" && state.router?.model) || state.providers[provider] || ""} readOnly />
               </label>
             </div>
             <p
@@ -1911,7 +1783,7 @@ function Risk({ state, submit, busy, mode, setMode, progress }) {
             >
               {provider === "openrouter"
                 ? state.openrouter_configured
-                  ? state.relay?.enabled ? t("Ollama local sans quota, puis OpenRouter gratuit en secours. Plafond partagé de 50 appels OpenRouter par jour UTC.") : t("Titres publics transmis à OpenRouter par lots. Modèles gratuits uniquement, avec openrouter/free en secours.")
+                  ? state.router?.paid ? (enUI ? "Paid model · daily call limit " : "Modèle payant · plafond quotidien de ") + state.router.paid_limit : t("Titres publics transmis à OpenRouter par lots. Modèles gratuits uniquement, avec openrouter/free en secours.")
                   : t("Clé OpenRouter absente du serveur.")
                 : provider === "openai"
                 ? state.openai_configured
@@ -2189,7 +2061,7 @@ function SessionManager({state,go,refresh,notify,manage}) {
   return <div className="stack">
     <div className="helpbar"><a href="#documentation/sessions"><BookOpen size={16}/>{t("Guide des sessions")}</a></div>
     {Object.entries(modes).map(([id,title])=><section className="card sessionlist" key={id}>
-      <Head title={title} hint={(id==="duo"?2:"1–24")+(language==="en"?" assets":" actifs")} action={t("Nouvelle session")} onClick={()=>go(6,id)}/>
+      <Head title={title} hint={(id==="duo"?2:"1–24")+(language==="en"?" assets":" actifs")} action={t("Nouvelle session")} onClick={()=>go("parametres",id)}/>
       {state.sessions.filter(k=>state.modes[k]===id).map(k=><div className="sessionrow" key={k}>
         <Layers size={17}/>
         <div className="sessioninfo"><strong>{sessionName(state,k)}</strong><small>{label(k.split("/")[1])} · {state.baskets?.[k]?.length} {language==="en"?"markets":"marchés"} · {state.baskets?.[k]?.[0]?.split("/")[1]} {t("· 5 portefeuilles")}</small></div>
@@ -2238,7 +2110,7 @@ function App() {
   const [state, setState] = useState(null),
     [market, setMarket] = useState({}),
     [pair, displayPair] = useState(pairs[0]),
-    [{page,section,newMode},setRoute] = useState(readRoute);
+    [{page,section:requestedSection,newMode},setRoute] = useState(readRoute);
   const [mobile, setMobile] = useState(false),
     [modal, setModal] = useState(null),
     [busy, setBusy] = useState(false),
@@ -2285,10 +2157,10 @@ function App() {
     return ()=>window.removeEventListener("hashchange",navigate);
   },[]);
   const go = (i, target) => {
-    let path=routes[i];
-    if(i===6){
+    let path=i;
+    if(i==="parametres"){
       const mode=Object.hasOwn(modes,target)?target:state.mode||"duo";
-      const tab=Object.hasOwn(modes,target)?"new":target||(state.relay?"ai":"risk");
+      const tab=Object.hasOwn(modes,target)?"new":target||"general";
       path+="/"+tab+(tab==="new"?"/"+mode:"");
     }
     location.hash=path;
@@ -2378,7 +2250,7 @@ function App() {
       }
       await load(result.key || state.key, true);
       if (result.key) {
-        go(0);
+        go("accueil");
         setToast(t("Session créée. Le suivi est prêt à démarrer."));
 
       } else if (path === "ollama" || path==="sessions/duration") {
@@ -2420,6 +2292,10 @@ function App() {
         )}
       </main>
     );
+  const showStatus = ["accueil","portefeuilles","agents","actualites","journal"].includes(page);
+  const settingsSections = ["general","risk","new",...(state.relay ? ["ai","sources"] : [])];
+  const section = page === "parametres" && !settingsSections.includes(requestedSection)
+    ? "general" : requestedSection;
   const agentProps = { state, pair, go },
     stopped = !state.active;
   const [status, statusText] = simulationStatus(state, offline);
@@ -2435,11 +2311,11 @@ function App() {
           {mobile && <button className="menuClose" aria-label={t("Fermer")} onClick={()=>setMobile(false)}><X size={20}/></button>}
         </div>
         <nav>
-          {[0,1,7,2,3,4,5,8,9,6,10].map(i=>{const [title,Icon]=nav[i];return (
+          {Object.entries(nav).map(([i,[title,Icon]])=>(
             <React.Fragment key={title}>
-              {i === 0 && <div className="navtitle">{t("Pilotage")}</div>}
-              {i === 2 && <div className="navtitle">{t("Analyse")}</div>}
-              {i === 8 && <div className="navtitle">Administration</div>}
+              {i === "accueil" && <div className="navtitle">{t("Pilotage")}</div>}
+              {i === "agents" && <div className="navtitle">{t("Analyse")}</div>}
+              {i === "sessions" && <div className="navtitle">Administration</div>}
               <button
                 title={title}
                 aria-label={title}
@@ -2447,14 +2323,14 @@ function App() {
                 onClick={() => go(i)}
               >
                 <Icon size={18} />
-                <span>{({0:enUI?"Overview":"Accueil",9:"Services",10:"Docs"})[i] || title}</span>
+                <span>{({accueil:enUI?"Overview":"Accueil",services:"Services",documentation:"Docs"})[i] || title}</span>
               </button>
             </React.Fragment>
-          )})}
+          ))}
         </nav>
       </aside>
       <main inert={mobile}>
-        <header className={page===0?"front":""}>
+        <header className={page === "accueil"?"front":""}>
           <div className="title">
             <span className="phoneBrand"><AtlasMark/>CrypTrading</span>
             <button
@@ -2493,12 +2369,12 @@ function App() {
             >
               <RefreshCw size={17} />
             </button>
-            {page < 6 && <>
+            {showStatus && <>
             {stopped && !state.campaign ? (
               <button
                 className="primary"
                 disabled={busy || offline}
-                onClick={() => !state.key?go(6,state.mode):state.timing?.expired?go(6,"risk"):setModal("start")}
+                onClick={() => !state.key?go("parametres",state.mode):state.timing?.expired?go("parametres","risk"):setModal("start")}
               >
                 <Play size={15} fill="currentColor" />
                 {state.timing?.expired?(enUI?"Extend":"Prolonger"):state.key ? t("Démarrer") : t("Créer")}
@@ -2527,49 +2403,48 @@ function App() {
               </button>
             </div>
           )}
-          {page < 6 && guarded.length > 0 && (
+          {showStatus && guarded.length > 0 && (
             <div className="warning">
               <CircleAlert size={18} />
               {t("Suspension automatique des achats ·")} {guarded.join(", ")}
             </div>
           )}
-          {page < 6 && state.active && !state.news.healthy && <NewsWarning relay={state.relay} news={state.news} now={state.now} />}
-          {(page === 0 || page === 2) && hasBasket(state) && (
+          {showStatus && state.active && !state.news.healthy && <NewsWarning relay={state.relay} news={state.news} now={state.now} />}
+          {(page === "accueil" || page === "agents") && hasBasket(state) && (
             <Basket {...{ state, market, pair, setPair }} />
           )}
-          {page===0 && <Market {...{ market, pair, setPair, state }} />}
-          {page===0&&!state.campaign&&state.timing?.end&&<div className="manualdeadline"><Clock3 size={16}/>{state.timing.expired?t("Suivi terminé"):t("Fin prévue")} · {dateTime(state.timing.end)}</div>}
-          {page === 0 && state.campaign && (
+          {page === "accueil" && <Market {...{ market, pair, setPair, state }} />}
+          {page === "accueil"&&!state.campaign&&state.timing?.end&&<div className="manualdeadline"><Clock3 size={16}/>{state.timing.expired?t("Suivi terminé"):t("Fin prévue")} · {dateTime(state.timing.end)}</div>}
+          {page === "accueil" && state.campaign && (
             <Campaign state={state} open={() => setModal("reports")} />
           )}
-          {page === 0 && (
+          {page === "accueil" && (
             <div className="overview">
               <PortfolioTable state={state} select={setModal} go={go} />
               <Agents {...agentProps} />
               <News state={state} go={go} />
             </div>
           )}
-          {page === 1 && <Wallets state={state} select={setModal} />}
-          {page === 2 && (
-            <>
+          {page === "portefeuilles" && <Wallets state={state} select={setModal} />}
+          {page === "agents" && (
+            <React.Fragment key={state.key}>
               {!hasBasket(state) && <PairTabs state={state} pair={pair} setPair={setPair} />}
-              <Agents key={state.key} {...agentProps} full />
-              <Journal key={state.key} state={state} agents />
-            </>
+              <Agents {...agentProps} full />
+              <Journal state={state} agents />
+            </React.Fragment>
           )}
-          {page === 3 && <News state={state} full go={go} />}
-          {page === 4 && <Journal key={state.key} state={state} />}
-          {page === 5 && <Backtests />}
-          {page===7 && <Comparison state={state} key={state.key}/>}
-          {page===8 && <SessionManager manage={async k=>{if(k===state.key || await load(k,true))go(6,"risk")}} state={state} go={go} refresh={()=>load(state.key,true)} notify={setToast}/>}
-          {page===10 && <Guide topic={section} margin={fmt(state.margin)}/> }
-          {page===9 && <ServiceStatus state={state}/>}
-          {page === 6 && <>
+          {page === "actualites" && <News state={state} full go={go} />}
+          {page === "journal" && <Journal key={state.key} state={state} />}
+          {page === "comparateur" && <Comparison state={state} key={state.key}/>}
+          {page === "sessions" && <SessionManager manage={async k=>{if(k===state.key || await load(k,true))go("parametres","risk")}} state={state} go={go} refresh={()=>load(state.key,true)} notify={setToast}/>}
+          {page === "documentation" && <Guide topic={section} margin={fmt(state.margin)}/> }
+          {page === "services" && <ServiceStatus state={state}/>}
+          {page === "parametres" && <>
             <div className="settingtabs">
-              <button aria-pressed={section==="general"} onClick={()=>go(6,"general")}><Settings size={17}/>{t("Général")}</button>
-              {state.relay && <button aria-pressed={section==="ai"} onClick={()=>go(6,"ai")}><BrainCircuit size={17}/>{t("Intelligence artificielle")}</button>}
-              {state.relay && <button aria-pressed={section==="sources"} onClick={()=>go(6,"sources")}><Newspaper size={17}/>Sources</button>}
-              <button aria-pressed={section==="risk"||section==="new"} onClick={()=>go(6,"risk")}><ShieldCheck size={17}/>{t("Sessions et risque")}</button>
+              <button aria-pressed={section==="general"} onClick={()=>go("parametres","general")}><Settings size={17}/>{t("Général")}</button>
+              <button aria-pressed={section==="risk"||section==="new"} onClick={()=>go("parametres","risk")}><ShieldCheck size={17}/>{t("Sessions et risque")}</button>
+              {state.relay && <button aria-pressed={section==="ai"} onClick={()=>go("parametres","ai")}><BrainCircuit size={17}/>{t("Intelligence artificielle")}</button>}
+              {state.relay && <button aria-pressed={section==="sources"} onClick={()=>go("parametres","sources")}><Newspaper size={17}/>Sources</button>}
             </div>
             {section==="general"?<GeneralSettings state={state}/>:section==="sources"?<SourceManager state={state} refresh={()=>load(state.key,true)}/>:section==="ai" && state.relay ? <>
               <p className="settingsintro">{t("Ces réglages s’appliquent aux actualités de toutes les sessions BTC + ETH et Multicrypto.")}</p>
@@ -2577,8 +2452,8 @@ function App() {
             </> :
             <>
               <div className="sessionviews">
-                <button disabled={!state.key} aria-pressed={section!=="new"&&!!state.key} onClick={()=>go(6,"risk")}><Layers size={16}/>{enUI?"Current session":"Session actuelle"}</button>
-                <button aria-pressed={section==="new"||!state.key} onClick={()=>go(6,state.mode)}><Plus size={16}/>{t("Nouvelle session")}</button>
+                <button disabled={!state.key} aria-pressed={section!=="new"&&!!state.key} onClick={()=>go("parametres","risk")}><Layers size={16}/>{enUI?"Current session":"Session actuelle"}</button>
+                <button aria-pressed={section==="new"||!state.key} onClick={()=>go("parametres",state.mode)}><Plus size={16}/>{t("Nouvelle session")}</button>
               </div>
               {section==="new"||!state.key?
                 <Risk progress={progress} mode={newMode} setMode={()=>setRoute(readRoute())} key={state.key} state={state} submit={send} busy={busy}/>:
@@ -2612,7 +2487,7 @@ function App() {
                   ))}
                 </section>
               ))}
-              <button className="link managesessions" onClick={()=>go(8)}>{t("Gérer les sessions")} <ArrowRight size={15}/></button>
+              <button className="link managesessions" onClick={()=>go("sessions")}>{t("Gérer les sessions")} <ArrowRight size={15}/></button>
             </>
           ) : (
             <>

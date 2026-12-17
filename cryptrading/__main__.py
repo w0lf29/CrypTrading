@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from websockets.exceptions import WebSocketException
 
 from . import kraken
-from .engine import ClockRegression, Market, PAIRS, Quote, Settings, Simulator
+from .engine import ClockRegression, Market, PAIRS, Quote, Settings, Simulator, encode
 from .strategy import STRATEGIES, actionable
 
 HISTORY = Path("data/history")
@@ -157,7 +157,7 @@ def live(sim, args, *, should_stop=None):
 
 def parser():
     cli = argparse.ArgumentParser(prog="python -m cryptrading",
-                                  description="CrypTrading · portefeuille fictif en EUR")
+                                  description="CrypTrading · simulations sur les marchés publics de Kraken")
     cli.add_argument("--config", type=Path, default=Path("config.toml"))
     cli.add_argument("--db", type=Path, default=Path("data/paper.sqlite3"))
     cli.add_argument("--ai-config", type=Path, default=Path("ai.toml"))
@@ -182,15 +182,7 @@ def parser():
     run.add_argument("--strategy", choices=("demo", *STRATEGIES), default="demo")
     mode.add_argument("--buy", choices=PAIRS, help="Simuler un achat au premier cours frais")
     mode.add_argument("--sell", choices=PAIRS, help="Simuler une vente au premier cours frais")
-    bt = commands.add_parser("backtest", help="Comparer les stratégies sur les archives horaires")
-    bt.add_argument("--plan", type=Path, default=Path("backtest.toml"))
-    bt.add_argument("--history", type=Path, default=Path("data/archive"))
-    bt.add_argument("--output", type=Path, default=Path("data/backtests"))
-    bt.add_argument("--final", action="store_true", help="Inclure la période finale réservée")
-    for name, help_text in (("ai-train", "Entraîner le modèle local"),
-                            ("ai-backtest", "Comparer les filtres statistiques hors ligne")):
-        ai = commands.add_parser(name, help=help_text)
-        ai.add_argument("--plan", type=Path, default=Path("backtest.toml"))
+    commands.add_parser("ai-train", help="Entraîner le modèle BTC/EUR et ETH/EUR sur les archives 2022–2025")
     titles = commands.add_parser("ai-news", help="Collecter et classer les titres")
     titles.add_argument("--provider", choices=("ollama", "openai", "openrouter"))
     for name, help_text in (("ai-run", "Comparer cinq portefeuilles fictifs en direct"),
@@ -212,8 +204,6 @@ def session_name(value):
 
 
 def ai_command(args, config):
-    from .backtest import Plan
-    from .evaluation import evaluate_ai, train
     from .experiment import experiment, worker
     from .ml import ROOT, Options
     from .news import collect
@@ -224,10 +214,6 @@ def ai_command(args, config):
         if saved.is_file():
             args.ai_config = saved
     options = Options.load(args.ai_config, provider)
-    if args.command == "ai-train":
-        return train(Plan.load(args.plan))
-    if args.command == "ai-backtest":
-        return evaluate_ai(config, options, Plan.load(args.plan))
     if args.command == "ai-news":
         return collect(ROOT / "news.sqlite3", options)
     status = args.command == "ai-status"
@@ -240,10 +226,13 @@ def ai_command(args, config):
                 return monitor.manual_expired(folder, time.time())
             if expired():
                 raise ValueError("Durée écoulée. Modifie la durée avant de relancer le suivi.")
+            schedule = monitor.manual_schedule(folder)
+            if schedule["start"] is None:
+                monitor.write(folder / "duree.json", encode(schedule | {"start": int(time.time())}))
             try:
                 with worker(ROOT / "news.sqlite3", group.options):
                     if codes:
-                        multi.follow(group, folder, codes, should_stop=expired)
+                        multi.follow(group, folder, codes, should_stop=expired, seconds=args.seconds)
                     else:
                         live(group, args, should_stop=expired)
             except KeyboardInterrupt:
@@ -262,14 +251,15 @@ def main():
         count, gaps = kraken.import_csv(HISTORY, args.file, args.pair, args.interval, int(time.time()))
         print(f"{count} bougies · {gaps} périodes manquantes")
         return
+    if args.command == "ai-train":
+        from .training import train
+        return train()
+
     config = Settings.load(args.config)
     if args.command in ("run", "ai-run") and args.seconds is not None and args.seconds <= 0:
         raise ValueError("Durée attendue en secondes positives")
     if args.command.startswith("ai-"):
         return ai_command(args, config)
-    if args.command == "backtest":
-        from .backtest import run
-        return run(config, args)
     if args.command == "run" and args.strategy != "demo" and not args.auto:
         raise ValueError("Une stratégie nécessite --auto")
     if args.command == "replay":

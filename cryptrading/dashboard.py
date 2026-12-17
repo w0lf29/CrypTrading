@@ -1,7 +1,6 @@
 """Tableau de bord local. Les seules commandes pilotent des simulations ai-run."""
 
 import asyncio
-import csv
 from ipaddress import ip_address, ip_network
 import fcntl
 import json
@@ -42,7 +41,7 @@ from .report_language import english_report
 from .strategy import STRATEGIES
 from .tailnet import Tailnet
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 STATIC = Path(__file__).with_name("static")
 Strategy = Literal["cassure", "croisement"]
 PROXY_CLIENT_NETWORKS = tuple(map(ip_network, (
@@ -164,26 +163,6 @@ def candles(path, modified):
     table = pq.read_table(path, columns=["timestamp", "open", "high", "low", "close", "volume"])
     return [[row["timestamp"] + 3600, *[float(row[k]) for k in ("open", "high", "low", "close", "volume")]]
             for row in table.slice(max(0, len(table)-721)).to_pylist()]
-
-
-def read_csv(path):
-    if not path.is_file():
-        return []
-    with path.open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
-
-
-def backtests(data):
-    result = {"ai": read_csv(data / "ai/bilan.csv")}
-    for label in ("etude", "final"):
-        root = data / "backtests" / label
-        if not (root / "parametres.json").exists():
-            continue
-        rows = read_csv(root / "valeurs.csv")
-        result[label] = dict(config=json.loads((root / "parametres.json").read_text()),
-                             stats=read_csv(root / "bilan.csv"), months=read_csv(root / "mois.csv"),
-                             curves=rows[23::24], journal=read_csv(root / "journal.csv"))
-    return result
 
 
 class Control:
@@ -725,10 +704,6 @@ def make_app(control, port, tailnet=None, *, container=False):
             path = history / f"{code}_60.parquet"
             result[pair] = candles(path, path.stat().st_mtime_ns) if path.exists() else []
         return result
-
-    @app.get("/api/backtests")
-    def results():
-        return backtests(control.data)
 
     @app.post("/api/sessions/duration")
     def duration(req: Duration):

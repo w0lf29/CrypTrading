@@ -1,4 +1,4 @@
-"""Signaux horaires partagés par le rejeu historique et la simulation en direct."""
+"""Signaux horaires partagés par l’entraînement et la simulation en direct."""
 
 from dataclasses import dataclass
 from decimal import Decimal as D
