@@ -17,6 +17,7 @@ FILES = {
     "dashboard": """app.jsx Guide.jsx preferences.js en.json package.json package-lock.json
         theme.css edition.css test-insights.cjs test-navigation.cjs test-rename.cjs test-session.cjs test-settings.cjs""",
     "docs": "guide.fr.md guide.en.md installation.md docker.md",
+    "docs/images": "tableau-de-bord-ordinateur.png tableau-de-bord-mobile.png",
     "examples": "demo.jsonl",
     "scripts": "activate_feeds.py container.py kraken_archive.py export_public.py",
     "tests": """__init__.py prudent.toml test_ai.py test_backtest.py test_bridge.py
