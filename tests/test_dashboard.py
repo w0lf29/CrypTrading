@@ -481,3 +481,36 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         poll(self.control)
         self.assertEqual(send.call_count, 2)
         self.assertIn("BTC/EUR", send.call_args.args[-1])
+
+    async def test_manage_notification_destinations(self):
+        path = "/api/notifications"
+        targets = {
+            "telegram": {"token":"123:dummy_secret", "chat_id":"-123"},
+            "discord": {"url":"https://discord.com/api/webhooks/123/dummy_secret"},
+            "gotify": {"url":"https://server.example/message", "token":"dummy_secret"},
+            "ntfy": {"url":"https://server.example/dummy_secret"},
+        }
+        async def submit(**data):
+            response = await self.client.post(path, headers=self.headers, json=data)
+            self.assertNotIn("dummy_secret",response.text)
+            return response
+        for channel, destination in targets.items():
+            response = await submit(channel=channel, destination=destination)
+            self.assertEqual(response.status_code,200)
+            self.assertIn(channel,response.json()["options"])
+        file = self.root / "destinations.json"
+        self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(file.read_text()),targets)
+        self.assertNotIn("dummy_secret",(await self.client.get(path)).text)
+        for channel, value in [("telegram",{"token":"dummy_secret"}),("discord",{"url":"https://other.example/dummy_secret"}),
+                               ("ntfy",{"url":"http://example.org/dummy_secret"}),("gotify",{"url":"https://example.org/message"})]:
+            self.assertEqual((await submit(channel=channel,destination=value)).status_code,422)
+        self.assertEqual((await submit(channel="dummy_secret")).status_code,422)
+        self.assertEqual(json.loads(file.read_text()),targets)
+        self.assertEqual((await submit(channel="")).status_code,200)
+        self.assertEqual(json.loads(file.read_text()),targets)
+        self.assertEqual((await submit(channel="telegram",remove="ntfy")).status_code,200)
+        self.assertNotIn("ntfy",json.loads(file.read_text()))
+        updated = {"token":"456:dummy_secret","chat_id":"123"}
+        self.assertEqual((await submit(channel="telegram",destination=updated)).status_code,200)
+        self.assertEqual(json.loads(file.read_text())["telegram"],updated)

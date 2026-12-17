@@ -21,26 +21,9 @@ Cette installation démarre uniquement le tableau de bord et les sessions que tu
 
 ## Notifications facultatives
 
-Crée un fichier privé `destinations.json` avec uniquement les services souhaités. Les adresses et jetons restent sur le serveur. Exemple à adapter localement et à conserver hors du dépôt.
+Dans **Paramètres → Notifications**, choisis le service, renseigne les identifiants, coche les événements puis enregistre. Aucune commande Docker supplémentaire n’est nécessaire. Consulte le [guide des notifications](guide.fr.md#notifications) pour le détail des champs.
 
-```json
-{
-  "telegram": {"token": "JETON_DU_BOT", "chat_id": "IDENTIFIANT"},
-  "discord": {"url": "https://discord.com/api/webhooks/IDENTIFIANT/JETON"},
-  "ntfy": {"url": "https://ntfy.example.org/sujet", "token": "JETON"},
-  "gotify": {"url": "https://gotify.example.org/message", "token": "JETON_APPLICATION"}
-}
-```
-
-Le jeton ntfy est facultatif. Utilise une destination privée. Les envois contiennent le nom de la simulation et, selon la catégorie, la variante, la paire, la quantité et le prix, le texte de l’incident ou la date du bilan. Pour Telegram, ouvre d’abord une conversation avec le bot.
-
-Sur l’installation simple, depuis le dossier des sources, copie le fichier dans le volume. Adapte le chemin du fichier privé. Pour les campagnes, retire `-f compose.simple.yaml` afin d’utiliser ta configuration existante. En mode natif, utilise directement `data/ai/destinations.json`.
-
-```sh
-docker compose -f compose.simple.yaml exec -T dashboard sh -ec 'umask 077; cat > data/ai/destinations.json' < ~/destinations.json
-```
-
-Ouvre **Paramètres → Notifications**, choisis une destination et les catégories à transmettre. Les notifications sont désactivées par défaut. Chaque enregistrement repart des événements suivants. Les transactions concernent toutes les sessions visibles. Seules les campagnes produisent des incidents de supervision et des bilans clôturés. Le service traite un message toutes les dix secondes et réessaie en cas d’échec. Une interruption après réception peut entraîner un doublon.
+Le volume conserve les destinations dans `data/ai/destinations.json` et les préférences dans `data/ai/notifications.json`. Les fichiers existants restent utilisables. Les identifiants sont stockés en clair sur le serveur. Protège le volume, les sauvegardes et l’accès au tableau de bord. Utilise HTTPS ou un tunnel SSH pour y accéder à distance.
 
 ## Campagnes automatiques sur un homelab
 

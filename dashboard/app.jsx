@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useId } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  BookOpen, Pencil, Trash2, Activity, GitCompare, Settings, Cpu, Monitor, Network,
+  Bell, BookOpen, Pencil, Trash2, Activity, GitCompare, Settings, Cpu, Monitor, Network,
   LayoutDashboard,
   Wallet,
   BrainCircuit,
@@ -2053,33 +2053,62 @@ function Impact({state}){
   </section>
 }
 
+const channels={telegram:"Telegram",discord:"Discord",ntfy:"ntfy",gotify:"Gotify"};
 function Notifications({state,notify}){
-  const data=useRead("notifications",Math.floor(state.now/30));
-  const [draft,set]=useState(null), [busy,wait]=useState(false);
-  if(!data||data.error && !data.options)return <Empty>{data?.error||t("Chargement…")}</Empty>;
-  const form=draft||data;
-  async function save(e){
+  const data=useRead("notifications");
+  const [savedState,update]=useState(null), [draft,set]=useState(null), [busy,wait]=useState(false),[editing,edit]=useState(false);
+  const [error,fail]=useState("");
+  if(!data||!data.options)return <Empty>{data?.error||t("Chargement…")}</Empty>;
+  const current=savedState||data, form=draft||current, {channel,trades,incidents,reports}=form;
+  const stored=form.options.includes(channel), showFields=channel&&(!stored||editing);
+  const fields={
+    telegram:[["token",enUI?"Bot token":"Jeton du bot","123456:…"],["chat_id",enUI?"Chat ID":"Identifiant du chat","-100…"]],
+    discord:[["url","Webhook Discord","https://discord.com/api/webhooks/…"]],
+    ntfy:[["url",enUI?"Topic URL":"Adresse du sujet","https://ntfy.example.org/topic"],["token",enUI?"Token (optional)":"Jeton (facultatif)",""]],
+    gotify:[["url",enUI?"Message URL":"Adresse d’envoi","https://gotify.example.org/message"],["token",enUI?"Application token":"Jeton de l’application",""]]
+  };
+  async function save(e,remove=false){
     e.preventDefault();
-    wait(true);
+    if(remove&&!window.confirm((enUI?"Delete saved credentials for ":"Supprimer les identifiants enregistrés pour ")+channels[channel]+" ?"))return;
+    const body=remove?{channel:form.channel===current.channel?"":current.channel,remove:channel,trades:current.trades,incidents:current.incidents,reports:current.reports}:{channel,trades,incidents,reports};
+    if(showFields&&!remove)body.destination=Object.fromEntries(new FormData(e.currentTarget));
+    wait(true);fail("");
     try{
-      const {channel,trades,incidents,reports}=form;
-      set(await api("notifications",{channel,trades,incidents,reports},state.token));
+      const saved=await api("notifications",body,state.token);
+      update(saved);
+      set(saved);edit(false);
       notify(enUI?"Preferences saved":"Préférences enregistrées");
-    }catch(error){notify(error.message)}
+    }catch(error){fail(error.message)}
     finally{wait(false)}
   }
-  return <form className="card padded notificationform" onSubmit={save}>
+  return <form className="card padded notificationform" onSubmit={e=>save(e)}>
     <h2>Notifications</h2>
-    <p>{enUI?"One destination for all sessions. Configure credentials on the server.":"Une destination pour toutes les sessions. Les identifiants se configurent sur le serveur."}</p>
-    <a href="#documentation/docker">{enUI?"Configure a destination":"Configurer une destination"}</a>
-    <label>{enUI?"Destination":"Destination"} <select value={form.channel} onChange={e=>set({...form,channel:e.target.value})}>
-      <option value="">{enUI?"Disabled":"Désactivées"}</option>
-      {data.options.map(k=><option key={k} value={k}>{label(k)}</option>)}
-    </select></label>
-    {Object.entries({trades:enUI?"Simulated trades":"Achats et ventes simulés",incidents:enUI?"Campaign incidents":"Incidents des campagnes",reports:enUI?"Closed campaign reports":"Bilans clôturés des campagnes"}).map(([k,title])=>
-      <label key={k}><input type="checkbox" checked={form[k]} disabled={!form.channel} onChange={e=>set({...form,[k]:e.target.checked})}/> {title}</label>)}
-    {data.error&&<p className="amber">{enUI?"Delivery failed. Check the destination.":"Échec d’envoi. Vérifie la destination."}</p>}
-    <button disabled={busy||!data.options.length&&!data.channel} className="primary">{t("Enregistrer")}</button>
+    <p>{enUI?"Choose one destination for all sessions.":"Choisis une destination commune à toutes les sessions."}</p>
+    <label className="destination">Destination
+      <select disabled={busy} value={channel} onChange={e=>{set({...form,channel:e.target.value});edit(false);fail("")}}>
+        <option value="">{enUI?"Disabled":"Désactivées"}</option>
+        {Object.entries(channels).map(([k,title])=><option key={k} value={k}>{title}{form.options.includes(k)?" ✓":""}</option>)}
+      </select>
+    </label>
+    {stored&&<div className="destinationActions">
+      <button type="button" disabled={busy} onClick={()=>edit(!editing)}>{editing?t("Annuler"):enUI?"Replace credentials":"Remplacer les identifiants"}</button>
+      {!editing&&<button type="button" disabled={busy} onClick={e=>save(e,true)}><Trash2 size={15}/>{t("Supprimer")}</button>}
+    </div>}
+    {showFields&&<div className="destinationFields" key={channel}>
+      {fields[channel].map(([key,title,hint])=><label key={key} className="destination">{title}
+        <input name={key} type="password" autoComplete="new-password" spellCheck={false} placeholder={hint}
+          maxLength={1024} required={channel!=="ntfy"||key!=="token"}/>
+      </label>)}
+      <p>{enUI?"Saved credentials stay on the server.":"Après enregistrement, les identifiants restent sur le serveur."} <a href="#documentation/notifications">{enUI?"Setup guide":"Guide de configuration"}</a></p>
+    </div>}
+    {channel&&<fieldset disabled={busy}>
+      <legend>{enUI?"Events":"Événements"}</legend>
+      {Object.entries({trades:enUI?"Simulated trades":"Achats et ventes simulés",incidents:enUI?"Campaign incidents":"Incidents des campagnes",reports:enUI?"Closed campaign reports":"Bilans clôturés des campagnes"}).map(([k,title])=>
+        <label key={k}><input type="checkbox" checked={form[k]} onChange={e=>set({...form,[k]:e.target.checked})}/> {title}</label>)}
+    </fieldset>}
+    {error&&<p role="alert" className="amber">{error}</p>}
+    {form.error&&channel===current.channel&&<p className="amber">{enUI?"Delivery failed. Check the destination.":"Échec d’envoi. Vérifie la destination."}</p>}
+    <button disabled={busy||!!channel&&!trades&&!incidents&&!reports} className="primary">{t("Enregistrer")}</button>
   </form>
 }
 
@@ -2355,7 +2384,7 @@ function App() {
   if (!state)
     return (
       <main className="splash">
-        <img src="/static/logo.svg" />
+        <AtlasMark/>
         {offline ? t("Serveur local indisponible") : t("Chargement de CrypTrading…")}
         {offline && (
           <button className="primary" onClick={() => load()}>
@@ -2518,7 +2547,7 @@ function App() {
               <button aria-pressed={section==="risk"||section==="new"} onClick={()=>go("parametres","risk")}><ShieldCheck size={17}/>{t("Sessions et risque")}</button>
               {state.relay && <button aria-pressed={section==="ai"} onClick={()=>go("parametres","ai")}><BrainCircuit size={17}/>{t("Intelligence artificielle")}</button>}
               {state.relay && <button aria-pressed={section==="sources"} onClick={()=>go("parametres","sources")}><Newspaper size={17}/>Sources</button>}
-              <button aria-pressed={section==="notifications"} onClick={()=>go("parametres","notifications")}>Notifications</button>
+              <button aria-pressed={section==="notifications"} onClick={()=>go("parametres","notifications")}><Bell size={17} aria-hidden="true"/>Notifications</button>
             </div>
             {section==="notifications"?<Notifications state={state} notify={setToast}/>:section==="general"?<GeneralSettings state={state}/>:section==="sources"?<SourceManager state={state} refresh={()=>load(state.key,true)}/>:section==="ai" && state.relay ? <>
               <p className="settingsintro">{t("Ces réglages s’appliquent aux actualités de toutes les sessions BTC + ETH et Multicrypto.")}</p>

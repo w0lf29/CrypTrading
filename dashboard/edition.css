@@ -254,3 +254,11 @@
 .notificationform button {justify-self:start}
 .sessiontools {display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
 .sessiontools button:not(.primary),.notificationform a {color:var(--accent);font-size:14px}
+.notificationform {grid-template-columns:minmax(0,1fr)}
+.notificationform .destination {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;font-size:14px}
+.notificationform :is(input:not([type=checkbox]),select) {width:100%;min-width:0;padding:11px 12px;border:1px solid var(--edge);background:var(--panel);color:var(--white)}
+.notificationform .destinationFields,.notificationform fieldset {display:grid;gap:14px;min-width:0}
+.notificationform fieldset {margin:4px 0;border:0;border-top:1px solid var(--line);padding:16px 0 6px}
+.notificationform legend {padding-right:10px;font-weight:600}
+.notificationform .destinationActions {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.notificationform .destinationActions button {display:flex;gap:6px;align-items:center;color:var(--accent);font-size:14px}

@@ -41,7 +41,7 @@ from .report_language import english_report
 from .strategy import STRATEGIES
 from .tailnet import Tailnet
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 STATIC = Path(__file__).with_name("static")
 Strategy = Literal["cassure", "croisement"]
 PROXY_CLIENT_NETWORKS = tuple(map(ip_network, (
@@ -785,9 +785,17 @@ def make_app(control, port, tailnet=None, *, container=False):
         return notifications.settings(control.root)
 
     @app.post("/api/notifications")
-    def configure(req: notifications.Preferences):
-        with control.guard:
-            return notifications.configure(control, req)
+    async def configure(request: Request):
+        # Never echo credential fields in FastAPI validation responses.
+        try:
+            body = await request.json()
+            prefs = notifications.Preferences.model_validate(body)
+            return await asyncio.to_thread(notifications.configure, control, prefs,
+                                           body.get("destination"), body.get("remove", ""))
+        except (ValueError, TypeError):
+            raise HTTPException(422, "Vérifie les identifiants et l’adresse de destination.") from None
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "Enregistrement impossible.") from None
 
     @app.post("/api/command")
     def command(req: Command):

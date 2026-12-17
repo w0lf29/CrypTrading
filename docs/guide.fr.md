@@ -60,7 +60,18 @@ Un clic sur **Paramètres** ouvre **Général**. Si tu actualises la page, tu re
 
 **Décisions d’achat.** Dans Agents IA, ouvre une variante pour compter les décisions par paire et par heure. Un achat transmis peut encore être refusé par le moteur de risque. Les refus à l’exécution incluent les ventes. Pour chaque veto du filtre, la comparaison recherche un achat de la référence sur la même paire et la même heure UTC. Seules les positions revendues sont comptées, frais déduits. Par exemple, 2/5 signifie que deux des cinq veto ont une opération comparable clôturée. Les pertes évitées et gains manqués utilisent la taille de la position de référence. La pause manuelle est exclue. Les écarts de capital, d’exposition et de calendrier limitent cette estimation.
 
-**Notifications.** Choisis une destination dans Paramètres → Notifications après la [configuration côté serveur](docker.md). Aucun envoi par défaut.
+## notifications · Notifications
+
+Dans **Paramètres → Notifications**, choisis une destination commune à toutes les sessions. Les notifications sont désactivées par défaut. Les services déjà configurés sont repérés par une coche.
+
+- **Telegram** utilise le jeton du bot et l’identifiant numérique du chat ou le nom public du canal avec @. Ouvre une conversation avec le bot ou autorise-le à publier dans le canal.
+- **Discord** utilise l’adresse complète du webhook du salon, de la forme `https://discord.com/api/webhooks/123/jeton`.
+- **ntfy** utilise l’adresse HTTPS complète du sujet et un jeton facultatif. Choisis un sujet privé.
+- **Gotify** utilise l’adresse HTTPS terminée par `/message` et le jeton de l’application.
+
+Choisis les événements puis clique sur **Enregistrer**. Les achats et ventes simulés indiquent la session, la variante, la paire, la quantité et le prix. Les incidents et les avis de bilan concernent uniquement les campagnes supervisées. Chaque enregistrement démarre avec les prochains événements, sans reprendre les précédents. Le service traite un message toutes les dix secondes et réessaie en cas d’échec. Une interruption après réception peut entraîner un doublon.
+
+**Remplacer les identifiants** demande de remplir à nouveau tous les champs du service. Les valeurs enregistrées restent sur le serveur. **Désactivées** puis **Enregistrer** arrête les envois et conserve les destinations. **Supprimer** efface les identifiants après confirmation et coupe les envois si la destination était active.
 
 ## suivi · Pause et arrêt
 

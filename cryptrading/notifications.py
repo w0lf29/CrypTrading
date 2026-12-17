@@ -2,6 +2,9 @@
 import asyncio
 import json
 import sqlite3
+import re
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from threading import Lock
 from typing import Literal
 from urllib.parse import urlsplit
@@ -106,15 +109,67 @@ def scan(control, prefs, cursors, initialize=False):
             yield key, number, f"CrypTrading · Simulation · {name} · {detail}"[:1800]
 
 
-def configure(control, prefs):
+def validate_target(channel, target):
+    fields = {"telegram": {"token", "chat_id"}, "discord": {"url"},
+              "ntfy": {"url", "token"}, "gotify": {"url", "token"}}[channel]
+    if not isinstance(target, dict) or target.keys() - fields:
+        raise ValueError
+    values = {}
+    for field in fields:
+        value = target.get(field, "")
+        if not isinstance(value, str) or len(value) > 1024:
+            raise ValueError
+        value = value.strip()
+        if not value and channel == "ntfy" and field == "token":
+            continue
+        if not value or not value.isascii() or not value.isprintable() or " " in value:
+            raise ValueError
+        values[field] = value
+    if channel == "telegram":
+        if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", values["token"]):
+            raise ValueError
+        if not re.fullmatch(r"-?\d+|@[A-Za-z0-9_]+", values["chat_id"]):
+            raise ValueError
+    else:
+        url = urlsplit(values["url"])
+        if (url.scheme != "https" or not url.hostname or url.username is not None
+                or url.fragment or url.query or url.port == 0
+                or not url.path.strip("/") or chr(92) in values["url"]):
+            raise ValueError
+        if channel == "discord" and (url.netloc != "discord.com" or
+                not re.fullmatch(r"/api(?:/v\d+)?/webhooks/\d+/[\w.-]+", url.path)):
+            raise ValueError
+        if channel == "gotify" and not url.path.endswith("/message"):
+            raise ValueError
+    return values
+
+
+def save_targets(root, destinations):
+    with NamedTemporaryFile(mode="w", dir=root, delete=False) as tmp:
+        json.dump(destinations, tmp)
+    Path(tmp.name).replace(root / "destinations.json")
+
+
+def configure(control, prefs, destination=None, remove=""):
     with LOCK:
         root = control.root
         cursors = {}
+        destinations = targets(root)
+        if remove:
+            if remove not in CHANNELS or remove == prefs.channel or destination is not None:
+                raise ValueError
+            destinations.pop(remove, None)
+        if destination is not None:
+            if not prefs.channel:
+                raise ValueError
+            destinations[prefs.channel] = validate_target(prefs.channel, destination)
         if prefs.channel:
-            if prefs.channel not in targets(root):
+            if prefs.channel not in destinations:
                 raise HTTPException(409, "Destination indisponible")
             list(scan(control, prefs, cursors, initialize=True))
         root.mkdir(parents=True, exist_ok=True)
+        if destination is not None or remove:
+            save_targets(root, destinations)
         write(root / "notifications.json", json.dumps(dict(preferences=prefs.model_dump(), cursors=cursors)))
         return settings(root)
 

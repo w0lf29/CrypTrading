@@ -707,8 +707,9 @@ td:last-child {
   min-height: 100vh;
   margin: 0;
 }
-.splash img {
-  width: 47px;
+.splash svg {
+  width: 52px;
+  height: 38px;
 }
 .toolbar {
   padding: 12px var(--pad) 18px;

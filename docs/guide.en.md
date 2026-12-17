@@ -56,8 +56,6 @@ In the header, **Pause purchases** blocks entries for all five portfolios. Quote
 
 **AI agents.** Expand a portfolio under Purchase decisions for hourly counts per pair. Submitted buys may still fail risk checks. Execution rejections include sales. Each filter veto is matched to a closed reference trade entered in the same UTC hour on the same pair. Manual pauses are excluded. Avoided losses and missed gains use reference sizes after fees. Different exposures and timing limit the estimate.
 
-**Notifications.** Configure destinations on the server using the [Docker guide](docker.md), then enable a channel and event categories in Settings. Delivery is off by default.
-
 **Manual sessions** can restart using Start. Tracking started from the dashboard since version 0.7 resumes on server restart unless stopped or expired. Downtime counts and paused purchases stay paused. Manage command-line trackers from their terminal.
 
 **Automatic campaigns** resume after service restarts until their deadline. Interruptions count towards the selected duration. Ending a campaign from settings is permanent. Create another session to start again.
@@ -65,6 +63,19 @@ In the header, **Pause purchases** blocks entries for all five portfolios. Quote
 > Simulated stops require live monitoring and fresh quotes. Missed prices are never replayed. Closing the browser leaves the server running.
 
 The BTC + ETH campaign collects news for Multicrypto. Without another compatible collector, stopping it eventually blocks News and Full entries in Multicrypto.
+
+## notifications · Notifications
+
+Open **Settings → Notifications** and select one destination for all sessions. Delivery is off by default. A check mark identifies saved destinations.
+
+- **Telegram** requires a bot token and a numeric chat ID or public @channel. Start a conversation with the bot or give it permission to post.
+- **Discord** requires the full channel webhook URL on discord.com.
+- **ntfy** requires an HTTPS topic URL and an optional token. Use a private topic.
+- **Gotify** requires an HTTPS endpoint ending in `/message` and an application token.
+
+Choose events and save. Simulated trades include the session, portfolio, pair, quantity and price. Only monitored campaigns produce incidents and report notices. Each save starts with new events. The server processes one message every ten seconds and retries failures. Interrupted delivery can result in duplicates.
+
+Replace credentials by entering all fields again. Saved secrets remain on the server. Select Disabled and save to keep credentials without sending messages. Delete removes the selected credentials after confirmation and stops delivery if that destination was active.
 
 ## risque · Risk limits
 

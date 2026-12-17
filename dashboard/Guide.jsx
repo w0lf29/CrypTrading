@@ -17,7 +17,7 @@ chapters.push(
   {slug:"installation",title:en?"Installation & CLI (FR)":"Installation et commandes",body:setup.slice(setup.indexOf("\n"))},
   {slug:"docker",title:en?"Docker (FR)":"Serveur Docker",body:docker.slice(docker.indexOf("\n"))},
 );
-const links={"installation.md":"installation","docker.md":"docker","guide.fr.md":"sessions","guide.fr.md#x--connecter-x":"x"};
+const links={"guide.fr.md#notifications":"notifications","installation.md":"installation","docker.md":"docker","guide.fr.md":"sessions","guide.fr.md#x--connecter-x":"x"};
 const components={
   a({href,children}){
     if(Object.hasOwn(links,href))return <a href={"#documentation/"+links[href]}>{children}</a>;

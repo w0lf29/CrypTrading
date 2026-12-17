@@ -466,5 +466,8 @@
   "Sans signal d’achat": "No buy signal",
   "Pause manuelle": "Manual pause",
   "Actualités indisponibles": "News unavailable",
-  "Probabilité": "Probability"
+  "Probabilité": "Probability",
+  "Vérifie les identifiants et l’adresse de destination.": "Check the credentials and destination address.",
+  "Enregistrement impossible.": "Could not save settings.",
+  "Destination indisponible": "Destination unavailable"
 }

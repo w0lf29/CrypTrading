@@ -15,7 +15,7 @@ FILES = {
         index.html newsreader-LICENSE.txt fragment-LICENSE.txt
         newsreader-latin-wght-normal.woff2 fragment-mono-latin-400-normal.woff2 inter-LICENSE.txt inter-latin-wght-normal.woff2 logo.svg""",
     "dashboard": """app.jsx Guide.jsx preferences.js en.json package.json package-lock.json
-        theme.css edition.css test-insights.cjs test-navigation.cjs test-rename.cjs test-session.cjs test-settings.cjs""",
+        theme.css edition.css test-insights.cjs test-navigation.cjs test-rename.cjs test-session.cjs test-notifications.cjs test-settings.cjs""",
     "docs": "guide.fr.md guide.en.md installation.md docker.md",
     "docs/images": "tableau-de-bord-ordinateur.png tableau-de-bord-mobile.png",
     "examples": "demo.jsonl",
