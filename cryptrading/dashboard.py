@@ -41,7 +41,7 @@ from .report_language import english_report
 from .strategy import STRATEGIES
 from .tailnet import Tailnet
 
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 STATIC = Path(__file__).with_name("static")
 Strategy = Literal["cassure", "croisement"]
 PROXY_CLIENT_NETWORKS = tuple(map(ip_network, (

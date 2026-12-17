@@ -63,7 +63,6 @@ const label = (s) => t(
     __proto__: null,
     modere: t("Modéré"),
     verification: t("Vérification"),
-    phase5: "Phase 5",
     openai: "OpenAI",
     openrouter: "OpenRouter",
     complet: t("Complet"),

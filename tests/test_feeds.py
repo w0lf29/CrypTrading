@@ -17,7 +17,7 @@ class FeedTests(unittest.TestCase):
         self.folder = self.path / "ai/phase5/croisement"
         self.folder.mkdir(parents=True)
         self.db = self.enterContext(closing(news.open_db(self.path / "ai/news.sqlite3")))
-        self.base = Options.load(Path("ai.homelab.toml"))
+        self.base = Options.load(Path("ai.toml"))
         self.symbols = "BTC ETH SOL XRP ZEC HYPE LTC NEAR AVAX LINK SUI TAO ENA TRX ALGO ADA ICP AAVE BCH PEPE UNI DOGE XLM BNB".split()
         (self.folder / feeds.MARKER).write_text(json.dumps(feeds.profile(self.symbols, T)))
         self.options = feeds.effective(self.base, self.folder)
@@ -53,7 +53,7 @@ class FeedTests(unittest.TestCase):
         with self.db:
             self.db.execute("UPDATE headlines SET published=?", (T-3600,))
         self.assertEqual(news.snapshot(self.db,self.options,T),{})
-        state = Control(self.path, Path("config.toml"), Path("ai.homelab.toml")).headlines(self.options)
+        state = Control(self.path, Path("config.toml"), Path("ai.toml")).headlines(self.options)
         self.assertEqual(state["items"][0]["impact"],"high")
         self.assertEqual(len(state["sources"]),7)
 

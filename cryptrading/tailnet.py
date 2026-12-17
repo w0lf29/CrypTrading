@@ -1,24 +1,18 @@
 """Accès privé du tableau de bord depuis les appareils du même compte."""
 
 import json
-import os
 import subprocess
 import time
 from ipaddress import ip_address, ip_network
-from pathlib import Path
 from threading import Lock
 
 
-MAC_CLI = Path("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
 TAILSCALE_IPV4 = ip_network("100.64.0.0/10")
 
 
 def status():
-    cli = MAC_CLI if MAC_CLI.is_file() else "tailscale"
     try:
-        # L'application macOS doit aussi fonctionner en mode CLI sous launchd.
-        result = subprocess.run([cli, "status", "--json"], capture_output=True,
-                                env={**os.environ, "TAILSCALE_BE_CLI": "1"},
+        result = subprocess.run(["tailscale", "status", "--json"], capture_output=True,
                                 check=True, timeout=5)
         info = json.loads(result.stdout)
         node = info["Self"]

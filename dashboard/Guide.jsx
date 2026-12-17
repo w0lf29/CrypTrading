@@ -3,21 +3,17 @@ import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import french from "../docs/guide.fr.md";
 import english from "../docs/guide.en.md";
-import setup from "../docs/installation.md";
-import docker from "../docs/docker.md";
+import dockerFr from "../docs/docker.fr.md";
+import dockerEn from "../docs/docker.en.md";
 import {language} from "./preferences";
 
 const en=language==="en";
-const chapters=(en?english:french).split(/^## /m).slice(1).map(block=>{
-  const [heading,...lines]=block.trim().split("\n");
-  const [slug,title]=heading.split(" · ");
+const chapters=(en?[english,dockerEn]:[french,dockerFr]).flatMap(doc=>doc.split(/^## /m).slice(1)).map(block=>{
+  const [title,marker,...lines]=block.trim().split("\n");
+  const slug=marker.match(/^<!-- chapter: (\w+) -->$/)[1];
   return {slug,title,body:lines.join("\n")};
 });
-chapters.push(
-  {slug:"installation",title:en?"Installation & CLI (FR)":"Installation et commandes",body:setup.slice(setup.indexOf("\n"))},
-  {slug:"docker",title:en?"Docker (FR)":"Serveur Docker",body:docker.slice(docker.indexOf("\n"))},
-);
-const links={"guide.fr.md#notifications":"notifications","installation.md":"installation","docker.md":"docker","guide.fr.md":"sessions","guide.fr.md#x--connecter-x":"x"};
+const links={"docker.fr.md":"installation","docker.en.md":"installation"};
 const components={
   a({href,children}){
     if(Object.hasOwn(links,href))return <a href={"#documentation/"+links[href]}>{children}</a>;

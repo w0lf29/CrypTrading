@@ -16,8 +16,8 @@ from tests.test_ai import T
 class ProviderTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(self.enterContext(TemporaryDirectory()))
-        self.local = Options.load(Path("ai.toml"))
-        self.remote = Options.load(Path("ai.toml"), "openai")
+        self.local = Options.load(Path("tests/providers.toml"))
+        self.remote = Options.load(Path("tests/providers.toml"), "openai")
         self.enterContext(patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True))
 
     def test_pinned_settings_and_old_fingerprint(self):

@@ -2,20 +2,16 @@
 
 import argparse
 import json
-import os
-import plistlib
 import shutil
 import signal
 import sqlite3
-import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing, contextmanager
+from contextlib import closing
 from pathlib import Path
 from threading import Event
 
-from . import monitor, openrouter_provider
+from . import feeds, monitor, openrouter_provider
 from .__main__ import live, local, parser
 from .engine import Settings, encode
 from .experiment import experiment, worker
@@ -24,9 +20,6 @@ from .ml import ROOT, Model, Options
 SESSION = "phase5"
 STRATEGY = "croisement"
 FOLDER = ROOT / SESSION / STRATEGY
-LABEL = "local.cryptrading.phase5"
-PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-DOMAIN = f"gui/{os.getuid()}"
 
 
 def prepare(root, start):
@@ -42,6 +35,8 @@ def prepare(root, start):
     for src, name in [(Path("config.toml"), "risque.toml"), (Path("ai.toml"), "ai.toml"),
                       (root / "model.json", "model.json")]:
         shutil.copyfile(src, folder / name)
+    if (root / feeds.MARKER).exists() and opts.provider == "openrouter":
+        shutil.copyfile(root / feeds.MARKER, folder / feeds.MARKER)
     with experiment(cfg, opts, STRATEGY, root=root, session=SESSION, campaign=True):
         pass
     plan = dict(start=start, end=start + 30 * monitor.DAY)
@@ -64,21 +59,6 @@ def watch(folder, plan, config, options, done):
             done.wait(max(1, monitor.INTERVAL - time.time() % monitor.INTERVAL))
 
 
-@contextmanager
-def awake_on_ac():
-    # L'assertion disparaît aussi si le processus principal est tué.
-    if sys.platform != "darwin":
-        yield
-        return
-    process = subprocess.Popen(["/usr/bin/caffeinate", "-s", "-w", str(os.getpid())])
-    try:
-        yield
-    finally:
-        if process.poll() is None:
-            process.terminate()
-        process.wait()
-
-
 def supervise():
     plan = monitor.manifest(FOLDER)
     if int(time.time()) >= monitor.end_time(FOLDER, plan):
@@ -94,7 +74,7 @@ def supervise():
     signal.signal(signal.SIGTERM, lambda *_: done.set())
     signal.signal(signal.SIGINT, lambda *_: done.set())
     with experiment(config, options, STRATEGY, session=SESSION, campaign=True) as group, \
-            awake_on_ac(), ThreadPoolExecutor(max_workers=1) as pool:
+            ThreadPoolExecutor(max_workers=1) as pool:
         watcher = pool.submit(watch, FOLDER, plan, config, group.options, done)
 
         def should_stop():
@@ -112,77 +92,22 @@ def supervise():
             with closing(monitor.open_log(FOLDER)) as db:
                 monitor.publish(FOLDER, db, plan, int(time.time()), force=True)
     if time.time() < monitor.end_time(FOLDER, plan):
-        raise SystemExit("Interruption avant échéance, reprise prévue par launchd.")
-
-
-def job():
-    base = Path.cwd()
-    return dict(Label=LABEL, WorkingDirectory=str(base),
-                ProgramArguments=[sys.executable, "-u", "-m", "cryptrading.campaign", "supervise"],
-                EnvironmentVariables={"PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"},
-                RunAtLoad=True, KeepAlive={"SuccessfulExit": False}, ThrottleInterval=60,
-                ExitTimeOut=115, ProcessType="Background",
-                StandardOutPath=str(base / FOLDER / "suivi.log"),
-                StandardErrorPath=str(base / FOLDER / "erreurs.log"))
-
-
-def loaded():
-    return subprocess.run(["/bin/launchctl", "print", f"{DOMAIN}/{LABEL}"],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-
-
-def manage(install):
-    if sys.platform != "darwin" or Path.cwd() != Path(__file__).resolve().parents[1]:
-        raise ValueError("Exécuter depuis le projet sur macOS.")
-    if PLIST.is_symlink() or (PLIST.exists() and plistlib.loads(PLIST.read_bytes()) != job()):
-        raise ValueError(f"Service différent déjà présent · {PLIST}")
-    if not PLIST.exists() and loaded():
-        raise ValueError("Identifiant launchd déjà utilisé.")
-    if install:
-        plan = prepare(ROOT, int(time.time()))
-        if time.time() >= monitor.end_time(FOLDER, plan):
-            raise ValueError("Campagne déjà close. Son échéance reste inchangée.")
-        PLIST.parent.mkdir(exist_ok=True, parents=True)
-        if not PLIST.exists():
-            with PLIST.open("xb") as file:
-                plistlib.dump(job(), file)
-        if not loaded():
-            subprocess.run(["/bin/launchctl", "bootstrap", DOMAIN, str(PLIST)], check=True)
-        print("Simulation · fin prévue le", local(plan["end"]))
-    elif PLIST.exists():
-        if (FOLDER / "campagne.json").exists():
-            monitor.request_stop(FOLDER)
-        if loaded():
-            subprocess.run(["/bin/launchctl", "bootout", f"{DOMAIN}/{LABEL}"], check=True)
-        PLIST.unlink()
-        if (FOLDER / "campagne.json").exists():
-            supervise()
-        print("Démarrage automatique retiré. Historiques conservés.")
+        raise SystemExit("Interruption avant échéance, reprise au redémarrage du service.")
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("install", "run", "homelab", "supervise", "status", "stop", "uninstall"))
+    cli.add_argument("action", choices=("run", "status", "stop"))
     action = cli.parse_args().action
-    if action in ("install", "uninstall"):
-        manage(action == "install")
-    elif action in ("run", "homelab"):
-        if action == "homelab":
-            config = FOLDER / "ai.toml" if (FOLDER / "campagne.json").exists() else Path("ai.toml")
-            if Options.load(config).provider != "openrouter":
-                raise ValueError("Le homelab nécessite une campagne OpenRouter indépendante")
-            if not (FOLDER / "campagne.json").exists() and not openrouter_provider.api_key():
-                raise ValueError("Configurer le secret OpenRouter avant le premier démarrage")
+    if action == "run":
+        if not (FOLDER / "campagne.json").exists() and not openrouter_provider.api_key():
+            raise ValueError("Configurer OpenRouter avant le premier démarrage")
         prepare(ROOT, int(time.time()))
         supervise()
-        if action == "homelab":
-            # Éviter les relances de Docker après clôture avec restart: unless-stopped.
-            print("Campagne terminée · conteneur en attente d’arrêt", flush=True)
-            signal.signal(signal.SIGTERM, signal.SIG_DFL)
-            signal.signal(signal.SIGINT, signal.default_int_handler)
-            Event().wait()
-    elif action == "supervise":
-        supervise()
+        print("Campagne terminée · conteneur en attente d’arrêt", flush=True)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        signal.signal(signal.SIGINT, signal.default_int_handler)
+        Event().wait()
     else:
         info = monitor.status(FOLDER, int(time.time()))
         if not info:

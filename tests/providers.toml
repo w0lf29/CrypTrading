@@ -5,12 +5,14 @@ recent_end = 2026-12-16
 min_edge_pct = 0.10
 
 [news]
-provider = "openrouter"
+provider = "ollama"
+models.ollama = "gemma3:4b"
 models.openrouter = "google/gemma-4-26b-a4b-it:free"
+models.openai = "gpt-4.1-mini"
 feeds = [
     "https://decrypt.co/feed",
     "https://blog.kraken.com/feed",
 ]
 poll_seconds = 600
-max_age_seconds = 3000
+max_age_seconds = 1200
 window_seconds = 21600

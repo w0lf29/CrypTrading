@@ -1,7 +1,17 @@
-# CrypTrading · L’Atlas des cours
+# CrypTrading interface
 
-Le tableau de bord place les cours et leurs variations sur 24 h en tête. Les cotations s’affichent côte à côte sur ordinateur et l’une sous l’autre sur téléphone. Un filet orange indique la paire sélectionnée. Un indicateur unique associe la mention Simulation à son état. La session et la commande des achats restent distinctes. La navigation horizontale devient un menu sur petit écran.
+## Information hierarchy
 
-Le thème jour associe le papier crème `#faf3df`, l’encre verte `#102e27` et l’orange brûlé `#a6440c`. Le thème nuit utilise un fond vert profond et des accents cuivre. Newsreader sert aux titres et aux grands montants, Fragment Mono aux repères techniques et Inter au texte courant. Les polices sont locales.
+Keep the simulation state, one session selector and the purchase toggle in the header. The overview prioritizes prices and their 24-hour changes. Use a single asset selector for each view. Show the selected market with a visible underline and an accessible state. Keep portfolio rows, the latest decision and news close to the chart.
 
-Sous la courbe Kraken, des lignes de relief décoratives reprennent le profil des cours. Elles disparaissent en mode bougies. Les statistiques utilisent les bougies horaires clôturées. Le prix médian en direct reste identifiable. Les variations portent un signe et les commandes restent accessibles au clavier. Les stratégies, les agents et les actualités suivent le graphique.
+Show the current session separately from the creation form. Open Settings on General unless a section is explicitly linked. Place the stop action with the selected session’s settings and confirm the session name before stopping.
+
+## Visual system
+
+Use the variables in dashboard/edition.css. Day mode uses cream paper (#faf3df), deep green ink (#102e27) and burnt orange (#a6440c). Night mode uses a dark green background and copper accents. Newsreader carries headings and primary figures, Inter carries body text and Fragment Mono carries technical labels. The image serves the fonts locally.
+
+Use the same contour mark in the header, loading state and browser icons. Keep decorative contours below the line chart and omit them in candlestick mode. Distinguish the live midpoint from completed hourly candles. Pair color with a sign, label or icon for every change in value or status.
+
+## Interaction checks
+
+Test keyboard focus, dialog dismissal, loading and error states. Check French and English labels at narrow widths. Allow tables to scroll inside their own region. Keep the surrounding page within the viewport. Verify that changing the session, refreshing and using browser history preserve the intended context.

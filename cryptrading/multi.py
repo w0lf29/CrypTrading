@@ -53,6 +53,9 @@ def prepare(root, seed, now):
     (folder / ".preparation").touch()
     for name in ("risque.toml", "ai.toml"):
         shutil.copyfile(reference / name, folder / name)
+    from .feeds import MARKER
+    if (reference / MARKER).exists():
+        shutil.copyfile(reference / MARKER, folder / MARKER)
     for name in ("model.json", "selection.json", "validation.json"):
         shutil.copyfile(seed / name, folder / name)
     history = folder / "history"
@@ -173,7 +176,7 @@ def run():
                     run_feed(group, folder, codes, pool, done, stop)
                 except ERRORS as exc:
                     print("Reconnexion multidevises ·", exc, flush=True)
-                    done.wait(5 if deadline is None else min(5, max(0, deadline - time.monotonic())))
+                    done.wait(5)
         finally:
             done.set()
             watcher.result()

@@ -26,7 +26,10 @@ def token():
     try:
         return TOKEN.read_text().strip()
     except OSError:
-        return ""
+        try:
+            return Path("data/router/x_bearer_token").read_text().strip()
+        except OSError:
+            return ""
 
 
 def inventory(db):

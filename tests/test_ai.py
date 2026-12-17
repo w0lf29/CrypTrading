@@ -42,7 +42,7 @@ class AITests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.cfg = Settings.load(Path("tests/prudent.toml"))
-        self.opts = Options.load(Path("ai.toml"))
+        self.opts = Options.load(Path("tests/providers.toml"))
         self.rules = MARKETS
         self.enterContext(redirect_stdout(io.StringIO()))
 

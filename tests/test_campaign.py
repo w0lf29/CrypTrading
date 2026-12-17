@@ -1,4 +1,4 @@
-"""Rejeu local sans modifier launchd, les réglages d'énergie ou les données réelles."""
+"""Campagnes isolées dans un volume temporaire."""
 
 import io
 import json
@@ -128,8 +128,12 @@ class CampaignTests(unittest.TestCase):
         self.assertIn("| référence | —", self.daily(self.start))
         self.assertIn("tranches sans contrôle", self.daily(self.start))
 
-    def test_login_job(self):
-        job = campaign.job()
-        self.assertTrue(job["RunAtLoad"])
-        self.assertFalse(job["KeepAlive"]["SuccessfulExit"])
-        self.assertEqual(job["ProgramArguments"][-2:], ["cryptrading.campaign", "supervise"])
+    def test_campaign_uses_shared_profile(self):
+        from cryptrading import feeds
+        root = self.root / "isolated"
+        model().save(root / "model.json")
+        profile = feeds.profile(list(feeds.NAMES)[:24], self.start)
+        monitor.write(root / feeds.MARKER, json.dumps(profile))
+        campaign.prepare(root, self.start)
+        folder = root / campaign.SESSION / campaign.STRATEGY
+        self.assertEqual(list(feeds.effective(self.options, folder).symbols), profile["symbols"])

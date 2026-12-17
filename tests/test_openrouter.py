@@ -13,7 +13,7 @@ from tests.test_ai import T
 
 class OpenRouterTests(unittest.TestCase):
     def setUp(self):
-        self.opts = Options.load(Path("ai.homelab.toml"))
+        self.opts = Options.load(Path("ai.toml"))
         self.tmp = Path(self.enterContext(TemporaryDirectory()))
         self.db = self.enterContext(closing(news.open_db(self.tmp / "news.db")))
         self.enterContext(patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True))

@@ -1,4 +1,4 @@
-"""Profil d'actualités versionné, commun aux campagnes du homelab."""
+"""Profil d'actualités versionné, commun aux campagnes de simulation."""
 import json
 import re
 import sqlite3

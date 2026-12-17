@@ -28,7 +28,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         data = Path(tmp.name)
-        self.control = Control(data, Path("tests/prudent.toml"), Path("ai.toml"))
+        self.control = Control(data, Path("tests/prudent.toml"), Path("tests/providers.toml"))
         self.root = data / "ai"
         model().save(self.root / "model.json")
         origin = "http://127.0.0.1:8765"
@@ -149,7 +149,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         await self.create()
         folder = self.root / "test" / "cassure"
         cfg = Settings.load(folder / "risque.toml")
-        opts = Options.load(Path("ai.toml"))
+        opts = Options.load(Path("tests/providers.toml"))
         rules = MARKETS
         points = dict.fromkeys(PAIRS, UP)
         def prices(now, bid):
@@ -392,7 +392,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         from cryptrading import openrouter_provider as provider
         from unittest.mock import patch
         await self.create()
-        self.control.options=Options.load(Path("ai.homelab.toml"))
+        self.control.options=Options.load(Path("ai.toml"))
         with patch.dict(os.environ,CRYPTRADING_ROUTER_DIR=str(self.root)), patch.object(provider,"get_data",return_value={}):
             payload=dict(key="sk-or-mock-123456",model=provider.ROUTER)
             path="/api/openrouter"
@@ -514,3 +514,25 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         updated = {"token":"456:dummy_secret","chat_id":"123"}
         self.assertEqual((await submit(channel="telegram",destination=updated)).status_code,200)
         self.assertEqual(json.loads(file.read_text())["telegram"],updated)
+
+
+class DocumentationTests(unittest.TestCase):
+    def test_chapters_and_links(self):
+        import re
+        chapters = {}
+        for language in ("fr", "en"):
+            identifiers = []
+            for name in ("guide", "docker"):
+                path = Path(f"docs/{name}.{language}.md")
+                text = path.read_text()
+                sections = re.findall(r"^## .+\n<!-- chapter: (\w+) -->$", text, re.M)
+                self.assertEqual(len(sections), text.count("\n## "), path)
+                identifiers.extend(sections)
+                for link in re.findall(r"\]\(([^:)]+\.md)\)", text):
+                    self.assertTrue((path.parent / link).is_file(), link)
+            self.assertEqual(len(set(identifiers)), len(identifiers))
+            chapters[language] = identifiers
+        self.assertEqual(chapters["fr"], chapters["en"])
+        app = Path("dashboard/app.jsx").read_text()
+        for topic in re.findall(r"#documentation/(\w+)", app):
+            self.assertIn(topic, chapters["fr"])
