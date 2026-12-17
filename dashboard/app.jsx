@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useId } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Bell, BookOpen, Pencil, Trash2, Activity, GitCompare, Settings, Cpu, Monitor, Network,
+  Archive, Bell, BookOpen, Pencil, Trash2, Activity, GitCompare, Settings, Cpu, Monitor, Network,
   LayoutDashboard,
   Wallet,
   BrainCircuit,
@@ -140,17 +140,19 @@ const source = (i) => {
   }
 };
 async function api(url, body, token) {
+  const upload = body instanceof File;
   const r = await fetch(
     "/api/" + url,
     body
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-CT-Token": token },
-          body: JSON.stringify(body),
+          headers: { "Content-Type": upload?"application/zip":"application/json", "X-CT-Token": token||"" },
+          body: upload?body:JSON.stringify(body),
         }
       : {},
   );
   if (!r.ok) {
+    if(r.status===401&&url!=="auth")location.reload();
     const err = await r.json().catch(() => ({}));
     const error = Error(
       typeof err.detail === "string"
@@ -1488,6 +1490,7 @@ function GeneralSettings({state}){
       <h2>{enUI ? "About CrypTrading" : "À propos de CrypTrading"}</h2>
       <div className="statline">Version <b>CrypTrading · {state.version}</b></div>
       <div className="statline">{t("Fuseau horaire")} <b>Europe/Paris</b></div>
+      <button className="primary" onClick={async()=>{await api("logout",{},state.token);location.reload()}}>{t("Se déconnecter")}</button>
       <a href="#documentation/parametres"><BookOpen size={16}/>{enUI?"Settings guide":"Guide des paramètres"}</a>
     </section>
   </div>
@@ -2204,6 +2207,97 @@ function simulationStatus(state, offline) {
   return ["waiting", t("Simulation · Connexion…")];
 }
 
+function Access(){
+  const [access,set]=useState(null), [error,fail]=useState(""), [busy,wait]=useState(false);
+  useEffect(()=>{api("auth").then(set).catch(()=>fail(t("Serveur local indisponible")))},[]);
+  if(access?.authenticated)return <App/>;
+  const setup=access?.setup;
+  async function submit(e){
+    e.preventDefault();
+    const body=Object.fromEntries(new FormData(e.currentTarget));
+    if(setup&&body.password!==body.repeat)return fail(t("Les mots de passe diffèrent."));
+    wait(true);fail("");
+    try{
+      await api("auth",{code:body.code,password:body.password});
+      set({authenticated:true});
+    }catch(err){fail(err.message)}
+    finally{wait(false)}
+  }
+  return <main className="access">
+    <form onSubmit={submit}>
+      <div className="accessbrand"><AtlasMark/>CrypTrading
+        <button type="button" onClick={()=>{localStorage.setItem("ct-language",enUI?"fr":"en");location.reload()}}>{enUI?"Français":"English"}</button>
+      </div>
+      {access?<><h1>{setup?t("Créer le compte administrateur"):t("Connexion administrateur")}</h1>
+        {setup&&<>
+          <label>{t("Code d’installation")}<input type="password" autoComplete="one-time-code" name="code" required/></label>
+          <details><summary>{t("Où trouver le code ?")}</summary><p>{t("Sur le serveur, depuis le dossier du projet, exécute cette commande.")}</p><code>docker compose exec dashboard cat data/setup-code</code></details>
+        </>}
+        <label>{setup?t("Mot de passe · 12 caractères minimum"):t("Mot de passe")}<input type="password" name="password" required minLength={12} maxLength={256} autoComplete={setup?"new-password":"current-password"}/></label>
+        {setup&&<label>{t("Confirmer le mot de passe")}<input type="password" name="repeat" required autoComplete="new-password"/></label>}
+        <button className="primary" disabled={busy}>{setup?t("Créer le compte"):t("Se connecter")}</button>
+      </>:error?<button type="button" onClick={()=>location.reload()}>{t("Réessayer")}</button>:t("Chargement…")}
+      {error&&<p role="alert">{error}</p>}
+    </form>
+  </main>
+}
+
+function Backups({state,load,notify}){
+  const [revision,refresh]=useState(0),[busy,wait]=useState(false),[error,fail]=useState("");
+  const q=new URLSearchParams({key:state.key});
+  const data=useRead("backups?"+q,revision);
+  if(!data||data.error)return <Empty>{data?.error||t("Chargement…")}</Empty>;
+  async function submit(path,body={}){
+    wait(true);fail("");
+    try{
+      const result=await api("backups"+path,body,state.token);
+      if(result.key)await load(result.key,true);
+      else refresh(x=>x+1);
+      notify(result.key?t("Copie créée, suivi arrêté."):t("Enregistrement effectué."));
+    }catch(e){fail(e.message)}
+    finally{wait(false)}
+  }
+  const restore=(from,file)=>{
+    if(confirm(t("Créer une copie à l’arrêt avec les achats suspendus ?")))submit("/restore"+from,file);
+  };
+  return <div className="generalgrid backups">
+    <section className="card padded">
+      <h2>{state.key?sessionName(state,state.key):t("Aucune session")}</h2>
+      {state.key&&<>
+        <div className="sessiontools">
+          <button disabled={busy} className="primary" onClick={()=>submit("?"+q)}>{t("Sauvegarder maintenant")}</button>
+          <a href={"/api/transactions?"+q}>{t("Transactions CSV")}</a>
+        </div>
+        {data.items.map(item=>{
+          const query="?"+new URLSearchParams({key:state.key,name:item.id});
+          return <div className="snapshot" key={item.id}>
+            <span>{dateTime(item.ts)} · {fmt(item.size/1048576,2)} MiB</span>
+            <a href={"/api/backups/download"+query}>{t("Télécharger")}</a>
+            <button disabled={busy} onClick={()=>restore(query)}>{t("Restaurer")}</button>
+          </div>;
+        })}
+        {!data.items.length&&<p>{t("Aucune sauvegarde disponible.")}</p>}
+      </>}
+      {error&&<p role="alert">{error}</p>}
+    </section>
+    <section className="card padded">
+      <h2>{t("Sauvegardes automatiques")}</h2>
+      <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);submit("/policy",{enabled:f.has("enabled"),keep:Number(f.get("keep"))})}}>
+        <label><input name="enabled" type="checkbox" defaultChecked={data.enabled}/> {t("Chaque jour pour toutes les sessions non archivées")}</label>
+        <label>{t("Copies conservées par session")} <input name="keep" type="number" min="1" max="30" required defaultValue={data.keep}/></label>
+        <button className="primary" disabled={busy}>{t("Enregistrer")}</button>
+      </form>
+      <h2>{t("Importer une session")}</h2>
+      <p>{t("Choisis un ZIP créé sur cette instance (256 Mio maximum). L’original reste intact.")}</p>
+      <input type="file" accept=".zip" aria-label={t("Importer une session")} disabled={busy} onChange={e=>{
+        const file=e.target.files[0];e.target.value="";
+        if(file)restore("",file);
+      }}/>
+      <a href="#documentation/docker">{t("Guide des sauvegardes")}</a>
+    </section>
+  </div>
+}
+
 function App() {
   const [state, setState] = useState(null),
     [market, setMarket] = useState({}),
@@ -2393,7 +2487,7 @@ function App() {
       </main>
     );
   const showStatus = ["accueil","portefeuilles","agents","actualites","journal"].includes(page);
-  const settingsSections = ["general","risk","new","notifications",...(state.relay ? ["ai","sources"] : [])];
+  const settingsSections = ["general","risk","new","notifications","backups",...(state.relay ? ["ai","sources"] : [])];
   const section = page === "parametres" && !settingsSections.includes(requestedSection)
     ? "general" : requestedSection;
   const agentProps = { state, pair, go },
@@ -2547,8 +2641,9 @@ function App() {
               {state.relay && <button aria-pressed={section==="ai"} onClick={()=>go("parametres","ai")}><BrainCircuit size={17}/>{t("Intelligence artificielle")}</button>}
               {state.relay && <button aria-pressed={section==="sources"} onClick={()=>go("parametres","sources")}><Newspaper size={17}/>Sources</button>}
               <button aria-pressed={section==="notifications"} onClick={()=>go("parametres","notifications")}><Bell size={17} aria-hidden="true"/>Notifications</button>
+              <button aria-pressed={section==="backups"} onClick={()=>go("parametres","backups")}><Archive size={17}/>{t("Sauvegardes")}</button>
             </div>
-            {section==="notifications"?<Notifications state={state} notify={setToast}/>:section==="general"?<GeneralSettings state={state}/>:section==="sources"?<SourceManager state={state} refresh={()=>load(state.key,true)}/>:section==="ai" && state.relay ? <>
+            {section==="backups"?<Backups state={state} key={state.key} load={load} notify={setToast}/>:section==="notifications"?<Notifications state={state} notify={setToast}/>:section==="general"?<GeneralSettings state={state}/>:section==="sources"?<SourceManager state={state} refresh={()=>load(state.key,true)}/>:section==="ai" && state.relay ? <>
               <p className="settingsintro">{t("Ces réglages s’appliquent aux actualités de toutes les sessions BTC + ETH et Multicrypto.")}</p>
               <InferenceSettings state={state} submit={send} busy={busy} refresh={()=>load(state.key,true)} notify={setToast}/>
             </> :
@@ -2641,4 +2736,4 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<Access />);

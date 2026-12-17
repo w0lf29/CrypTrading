@@ -58,6 +58,7 @@ Un clic sur **Paramètres** ouvre **Général**. Si tu actualises la page, tu re
 | Intelligence artificielle | Connexion et modèle Ollama, clé, modèle et plafond payant OpenRouter | Collecte partagée |
 | Sources | Flux, comptes publics et effet des alertes | Collecte partagée |
 | Notifications | Destination et événements à transmettre | Toutes les sessions |
+| Sauvegardes | Export CSV, création, téléchargement et restauration | Session sélectionnée, politique commune |
 
 **Sans session.** Dans Sessions et risque, commence par Nouvelle session. Le formulaire ne modifie aucun portefeuille existant. Une fois la session créée, démarre son suivi pour recevoir les décisions horaires.
 

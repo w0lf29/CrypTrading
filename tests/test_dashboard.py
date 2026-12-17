@@ -35,6 +35,8 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         client = httpx.AsyncClient(base_url=origin,
                                   transport=httpx.ASGITransport(app=make_app(self.control, 8765)))
         self.client = await self.enterAsyncContext(client)
+        self.control.admin.sessions["test-browser"] = time.monotonic()+3600
+        client.cookies.set("ct_session", "test-browser")
         state = (await client.get("/api/state")).json()
         self.assertFalse(state["sessions"])
         self.assertFalse(state["active"])
@@ -109,13 +111,13 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get(origin + "/")).status_code, 403)
         for ip in ("100.70.0.3", "100.70.0.4", "192.168.1.3"):
             transport = httpx.ASGITransport(app=app, client=(ip, 1234))
-            async with httpx.AsyncClient(transport=transport, base_url=origin) as client:
+            async with httpx.AsyncClient(transport=transport, base_url=origin, cookies={"ct_session":"test-browser"}) as client:
                 for host in ("127.0.0.1:8765", "node:8765"):
                     response = await client.get("/api/state", headers={
                         "host": host, "x-forwarded-for": "100.70.0.2"})
                     self.assertEqual(response.status_code, 403)
         transport = httpx.ASGITransport(app=app, client=("100.70.0.2", 1234))
-        async with httpx.AsyncClient(transport=transport, base_url=origin) as client:
+        async with httpx.AsyncClient(transport=transport, base_url=origin, cookies={"ct_session":"test-browser"}) as client:
             for url in ("/api/state", "http://100.70.0.1:8765/", "http://node:8765/static/logo.svg"):
                 self.assertEqual((await client.get(url)).status_code, 200)
             valid = self.headers | {"origin": origin}
@@ -306,7 +308,7 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
             app = make_app(self.control, 8766, container=True)
         for ip in (proxy, "192.168.1.55", "172.18.0.1", "127.0.0.1"):
             transport = httpx.ASGITransport(app=app, client=(ip, 1234))
-            async with httpx.AsyncClient(transport=transport, base_url=origin) as client:
+            async with httpx.AsyncClient(transport=transport, base_url=origin, cookies={"ct_session":"test-browser"}) as client:
                 headers = {"x-forwarded-proto": "https", "x-forwarded-for": proxy,
                            "x-real-ip": "192.168.1.55"}
                 local = await client.get("http://127.0.0.1:8766/api/state", headers=headers)
@@ -516,6 +518,85 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(file.read_text())["telegram"],updated)
 
 
+    async def test_admin_setup_and_revocation(self):
+        self.client.cookies.clear()
+        code = self.control.admin.code.read_text()
+        secret = "sample password for test"
+        headers = {"origin":self.headers["origin"]}
+        post = self.client.post
+        self.assertEqual((await self.client.get("/health")).status_code,200)
+        for url in ("/api/state","/api/backups","/api/sources","/api/notifications","/api/transactions"):
+            self.assertEqual((await self.client.get(url)).status_code,401)
+        self.assertEqual((await post("/api/auth",json=dict(password=secret,code=code))).status_code,403)
+        self.assertEqual((await post("/api/auth",headers=headers,json=dict(password=secret))).status_code,401)
+        resp = await post("/api/auth",headers=headers,json=dict(password=secret,code=code))
+        self.assertEqual(resp.status_code,200)
+        self.assertIn("HttpOnly", resp.headers["set-cookie"])
+        self.assertFalse(self.control.admin.code.exists())
+        self.assertNotIn(secret,self.control.admin.file.read_text())
+        self.assertEqual((await self.client.get("/api/state")).status_code,200)
+        token=self.client.cookies.get("ct_session")
+        self.assertEqual((await post("/api/logout",headers=self.headers)).status_code,200)
+        self.assertFalse(self.control.admin.valid(token))
+        self.assertEqual((await post("/api/auth",headers=headers,json=dict(password=secret+"X",code=code))).status_code,401)
+        self.assertEqual((await post("/api/auth",headers=headers,json=dict(password=secret))).status_code,200)
+        self.control.admin.sessions[self.client.cookies.get("ct_session")] = 0
+        self.assertEqual((await self.client.get("/api/state")).status_code,401)
+
+    async def test_login_throttle(self):
+        for i in range(7):
+            response = await self.client.post("/api/auth",headers=self.headers,json={"password":"bad"})
+            self.assertEqual(response.status_code,429 if i==6 else 422)
+
+    async def test_backups_and_csv(self):
+        from cryptrading import backups
+        import sqlite3, zipfile
+        await self.create()
+        folder=self.root/"test/cassure"
+        with closing(sqlite3.connect(folder/"direction.sqlite3")) as db, db:
+            db.execute("INSERT INTO journal(ts,pair,action,price,qty) VALUES (10,'ETH/EUR','achat','10','2')")
+        (folder/"suivi.log").write_text("private")
+        (folder/"reprise").touch()
+        url="/api/backups"
+        params={"key":"test/cassure"}
+        self.assertIn("ETH/EUR",(await self.client.get("/api/transactions",params=params)).text)
+        backups.daily(self.control)
+        backups.daily(self.control)
+        items=(await self.client.get(url,params=params)).json()["items"]
+        self.assertEqual(len(items),1)
+        await self.client.post(url+"/policy",headers=self.headers,json=dict(enabled=False,keep=1))
+        resp=await self.client.post(url,params=params,headers=self.headers)
+        self.assertEqual(resp.status_code,200)
+        self.assertEqual(len(backups.files(self.control,"test/cassure")),1)
+        query=params|{"name":resp.json()["id"]}
+        archive=(await self.client.get(url+"/download",params=query)).content
+        with zipfile.ZipFile(io.BytesIO(archive)) as z:
+            self.assertNotIn("suivi.log",z.namelist())
+            self.assertNotIn("reprise",z.namelist())
+        for data in (archive[:-1],b"bad"):
+            response=await self.client.post(url+"/restore",headers=self.headers,content=data)
+            self.assertEqual(response.status_code,422)
+        for args in (dict(content=archive),dict(params=query)):
+            response=await self.client.post(url+"/restore",headers=self.headers,**args)
+            self.assertEqual(response.status_code,200,response.text)
+            key=response.json()["key"]
+            self.assertNotEqual(key,"test/cassure")
+            state=self.control.state(key)
+            self.assertTrue(state["paused"])
+            self.assertFalse(state["active"])
+            self.assertFalse((self.control.selected(key)/"reprise").exists())
+            self.assertEqual(state["portfolios"][1]["history"][0]["pair"],"ETH/EUR")
+        self.assertEqual(len(self.control.sessions()),3)
+
+    async def test_campaign_restore_is_closed(self):
+        from cryptrading import backups
+        campaign.prepare(self.root,int(time.time())-600)
+        original=campaign.SESSION+"/"+campaign.STRATEGY
+        result=backups.restore(self.control,backups.snapshot(self.control,original))
+        self.assertTrue(self.control.state(result["key"])["campaign"]["finished"])
+        self.assertFalse(self.control.state(original)["campaign"]["finished"])
+
+
 class DocumentationTests(unittest.TestCase):
     def test_chapters_and_links(self):
         import re
@@ -536,3 +617,10 @@ class DocumentationTests(unittest.TestCase):
         app = Path("dashboard/app.jsx").read_text()
         for topic in re.findall(r"#documentation/(\w+)", app):
             self.assertIn(topic, chapters["fr"])
+
+    def test_literal_translations(self):
+        import re
+        translations = json.loads(Path("dashboard/en.json").read_text())
+        for file in Path("dashboard").glob("*.jsx"):
+            for key in re.findall(r'\bt\("([^"]+)"\)', file.read_text()):
+                self.assertTrue(translations.get(key.strip()),key)

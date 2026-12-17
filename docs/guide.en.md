@@ -50,6 +50,7 @@ Duration starts at the first launch, including pauses. A day is 24 hours. To ext
 | AI | Ollama connection and model, OpenRouter key, model and paid limit | Shared collection |
 | Sources | Feeds, public accounts and alert weights | Shared collection |
 | Notifications | Delivery destination and events | All sessions |
+| Backups | CSV export, snapshots, downloads and restores | Selected session, shared retention policy |
 
 ## Notifications
 <!-- chapter: notifications -->

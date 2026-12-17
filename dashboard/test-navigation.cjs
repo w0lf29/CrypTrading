@@ -2,7 +2,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),path
 (async()=>{
  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL});
  try{
- const p=await browser.newPage({viewport:{width:1360,height:940}});
+ const p=await browser.newPage({storageState:process.env.CT_BROWSER_STATE,viewport:{width:1360,height:940}});
  const errors=[];
  p.setDefaultTimeout(7500);
  p.on("pageerror",err=>errors.push(err.message));

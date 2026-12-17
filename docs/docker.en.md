@@ -15,7 +15,15 @@ docker compose logs -f dashboard
 
 On a fresh volume the service reads the public Kraken archives, trains the BTC/EUR and ETH/EUR model, downloads recent candles and initializes the shared news profile. The initial download and CPU training may take several minutes. Exit the log view with Ctrl+C. Check readiness with `docker compose ps`.
 
-Open [the dashboard](http://127.0.0.1:8766/) on the Docker host. From another machine, run `ssh -L 8766:127.0.0.1:8766 user@server` and open the same address locally. Keep the tunnel open while using the dashboard. Anyone with access can manage all sessions. The app does not provide user authentication.
+Open [the dashboard](http://127.0.0.1:8766/) on the Docker host. From another machine, run `ssh -L 8766:127.0.0.1:8766 user@server` and open the same address locally. Keep the tunnel open while using the dashboard. Use HTTPS behind a proxy and restrict access to authorized users.
+
+### First sign-in and recovery
+
+Once the service is ready, run `docker compose exec dashboard cat data/setup-code` on the server. Enter this single-use code and choose a password of 12 to 256 characters. Keep both private. One administrator controls all sessions. Sign-in expires after 12 hours or a dashboard restart. Sign out under Settings → General.
+
+If you forget the password, run `docker compose exec dashboard mv data/admin.json data/admin.previous` on the server, then `docker compose restart dashboard`. Retrieve the new code and set a new password. Restarting briefly interrupts manual tracking. Docker health checks use `/health`.
+
+### First simulation
 
 1. Open **Settings → Artificial intelligence**. Save an OpenRouter key, even if Ollama is the primary service. Choose the free routing option or explicitly confirm a paid model and set its call limit.
 2. Optionally connect Ollama using a private address or hostname reachable from the container on port 11434. Test the connection and choose an installed model.
@@ -30,7 +38,13 @@ If startup fails, check the dashboard logs for archive access, DNS errors, disk 
 
 The named volume `simulation` is mounted at `/app/data`. It includes price history, trained models, SQLite portfolios, news, notification credentials and provider settings. Protect backups as secrets. A clean deployment uses the project name `cryptrading`. To reuse a previous single-dashboard installation, first stop its services, back up its volume and use its original project name with `docker compose -p PROJECT` for every command. Check the actual volume name before starting. Never point two dashboard instances at the same volume.
 
-### Backup and restore
+### Session backups
+
+Under **Settings → Backups**, check the selected session. **Back up now** creates a downloadable ZIP. **Transactions CSV** exports all purchases and sales across the five portfolios with UTC timestamps. Automatic backups are on by default. Every 15 minutes the server checks for unarchived sessions without a snapshot in the last 24 hours. The default is seven copies per session. Choose 1 to 30. The next snapshot applies this limit to manual and automatic copies together.
+
+**Restore** or **Import a session** creates a separate stopped copy with purchases paused. Restored campaigns are closed. Duplicate one to start again with fresh capital. Only ZIPs signed by this installation with `data/backup.key` are accepted, up to 256 MiB. Provider keys, passwords and shared settings are excluded. Each SQLite database is copied separately. Stop all services and back up the entire volume for a simultaneous snapshot of all data.
+
+### Volume backup and restore
 
 Run from the same directory. Stop all writers before copying the volume. Simulated stops are inactive during this interval.
 

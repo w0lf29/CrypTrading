@@ -15,7 +15,15 @@ docker compose logs -f dashboard
 
 Sur un volume neuf, le service lit les archives publiques de Kraken, entraîne le modèle BTC/EUR et ETH/EUR, récupère les bougies récentes et initialise le profil d’actualités partagé. Le téléchargement et l’entraînement sur processeur peuvent prendre plusieurs minutes. Quitte les journaux avec Ctrl+C. Vérifie l’état du service avec `docker compose ps`.
 
-Ouvre [le tableau de bord](http://127.0.0.1:8766/) sur l’hôte Docker. Depuis un autre ordinateur, lance `ssh -L 8766:127.0.0.1:8766 utilisateur@serveur` puis ouvre la même adresse localement. Garde le tunnel ouvert pendant la consultation. Toute personne ayant accès au tableau de bord peut gérer toutes les sessions. L’application ne possède pas de système d’authentification.
+Ouvre [le tableau de bord](http://127.0.0.1:8766/) sur l’hôte Docker. Depuis un autre ordinateur, lance `ssh -L 8766:127.0.0.1:8766 utilisateur@serveur` puis ouvre la même adresse localement. Garde le tunnel ouvert pendant la consultation. Utilise HTTPS derrière un proxy et réserve l’accès aux personnes autorisées.
+
+### Premier accès et récupération
+
+Une fois le service prêt, exécute `docker compose exec dashboard cat data/setup-code` sur le serveur. Saisis ce code à usage unique et choisis un mot de passe de 12 à 256 caractères. Ne communique ni le code ni le mot de passe. Le compte administrateur unique contrôle toutes les sessions. La connexion expire après 12 heures ou au redémarrage du tableau de bord. Pour te déconnecter, ouvre Paramètres → Général.
+
+Si tu as oublié le mot de passe, depuis le serveur déplace le fichier avec `docker compose exec dashboard mv data/admin.json data/admin.previous` puis lance `docker compose restart dashboard`. Récupère le nouveau code et choisis un autre mot de passe. Ce redémarrage interrompt brièvement les suivis manuels. Les contrôles Docker utilisent `/health`.
+
+### Première simulation
 
 1. Ouvre **Paramètres → Intelligence artificielle**. Enregistre une clé OpenRouter, même si Ollama est prioritaire. Choisis le routage gratuit ou confirme explicitement un modèle payant et règle son plafond d’appels.
 2. Pour utiliser Ollama, indique une adresse privée ou un nom d’hôte joignable depuis le conteneur sur le port 11434. Teste la connexion et sélectionne un modèle installé.
@@ -30,7 +38,13 @@ En cas d’échec, consulte les journaux du tableau de bord. Vérifie l’accès
 
 Le volume nommé `simulation` est monté dans `/app/data`. Il conserve les historiques, les modèles entraînés, les portefeuilles SQLite, les actualités, les identifiants de notification et les réglages des fournisseurs. Protège les sauvegardes comme des secrets. Le projet par défaut s’appelle `cryptrading`. Pour reprendre une installation à tableau de bord unique, arrête ses services, sauvegarde le volume et utilise le nom du projet d’origine avec `docker compose -p PROJET` pour chaque commande. Vérifie le nom réel du volume avant de démarrer. Ne lance jamais deux tableaux de bord sur le même volume.
 
-### Sauvegarde et restauration
+### Sauvegardes de sessions
+
+Dans **Paramètres → Sauvegardes**, vérifie la session sélectionnée. **Sauvegarder maintenant** crée une archive ZIP téléchargeable. **Transactions CSV** exporte tous les achats et ventes des cinq portefeuilles, avec l’heure UTC. Les copies automatiques sont activées par défaut. Toutes les 15 minutes, le service recherche les sessions non archivées sans copie depuis 24 heures. Il conserve sept copies par session par défaut, de 1 à 30 au choix. La prochaine copie applique la limite aux sauvegardes manuelles et automatiques réunies.
+
+**Restaurer** ou **Importer une session** crée une copie distincte à l’arrêt avec les achats suspendus. Une campagne restaurée est clôturée. Duplique-la pour repartir du capital initial. Seuls les ZIP de cette instance signés avec `data/backup.key` sont acceptés, jusqu’à 256 Mio. Les clés des fournisseurs, le mot de passe et les réglages partagés restent hors de ces archives. Chaque base SQLite est copiée séparément. Pour une sauvegarde simultanée de toutes les données, arrête les services et sauvegarde le volume complet.
+
+### Sauvegarde et restauration du volume
 
 Depuis le même dossier, arrête les services qui écrivent dans le volume avant de le copier. Les stops simulés sont inactifs pendant cette interruption.
 

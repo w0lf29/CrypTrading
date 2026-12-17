@@ -6,7 +6,7 @@ const path = require("node:path");
 (async () => {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
   try {
-    const context = await browser.newContext();
+    const context = await browser.newContext({storageState:process.env.CT_BROWSER_STATE});
     const url = new URL(process.env.DASHBOARD_URL).origin;
     let delay = false;
     await context.route("**/*", async route => {

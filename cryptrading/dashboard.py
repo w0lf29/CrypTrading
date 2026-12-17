@@ -31,7 +31,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import notifications, insights, sources as registry, bridge, feeds, multi, monitor, news, openai_provider, openrouter_provider
+from . import auth, backups, notifications, insights, sources as registry, bridge, feeds, multi, monitor, news, openai_provider, openrouter_provider
 from . import universe as baskets
 from .monitor import read_db
 from .engine import PAIRS, PROFILES, Settings, encode
@@ -41,7 +41,7 @@ from .report_language import english_report
 from .strategy import STRATEGIES
 from .tailnet import Tailnet
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 STATIC = Path(__file__).with_name("static")
 Strategy = Literal["cassure", "croisement"]
 PROXY_CLIENT_NETWORKS = tuple(map(ip_network, (
@@ -168,6 +168,7 @@ def candles(path, modified):
 class Control:
     def __init__(self, data, config, ai_config):
         self.data = data
+        self.admin = auth.Admin(data)
         self.root = data / "ai"
         self.config = config
         self.ai_config = ai_config
@@ -559,7 +560,11 @@ def make_app(control, port, tailnet=None, *, container=False):
         task = asyncio.create_task(monitor_ollama()) if bridge.configured() else None
         await asyncio.to_thread(control.recover)
         worker = asyncio.create_task(notifications.run(control))
+        snapshots = asyncio.create_task(backups.run(control))
         yield
+        snapshots.cancel()
+        with suppress(asyncio.CancelledError):
+            await snapshots
         worker.cancel()
         with suppress(asyncio.CancelledError):
             await worker
@@ -612,11 +617,18 @@ def make_app(control, port, tailnet=None, *, container=False):
             allowed = ip_address(client).is_private
         if tailnet and host in tailnet.hosts:
             allowed = await asyncio.to_thread(tailnet.allows, client)
+        path = request.url.path
+        login = path == "/api/auth" and request.method == "POST"
         if allowed and request.method == "POST":
             allowed = (request.headers.get("origin") == expected_origin and
-                       request.headers.get("x-ct-token") == control.token)
+                       (login or request.headers.get("x-ct-token") == control.token))
         if not allowed:
             return JSONResponse({"detail": "Accès refusé."}, status_code=403)
+        request.state.secure = expected_origin.startswith("https://")
+        if (path not in ("/", "/favicon.ico", "/health", "/api/auth")
+                and not path.startswith("/static/") and not control.admin.valid(request.cookies.get(auth.COOKIE))):
+            return JSONResponse({"detail": "Connexion requise."}, status_code=401,
+                                headers={"Cache-Control": "no-store"})
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
@@ -625,6 +637,39 @@ def make_app(control, port, tailnet=None, *, container=False):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
+
+    @app.get("/api/auth")
+    def access(request: Request):
+        return dict(setup=not control.admin.file.exists(),
+                    authenticated=control.admin.valid(request.cookies.get(auth.COOKIE)))
+
+    @app.post("/api/auth")
+    async def login(request: Request):
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError
+            token = await asyncio.to_thread(control.admin.login, body)
+        except (ValueError, UnicodeError):
+            raise HTTPException(422, "Invalid request") from None
+        response = JSONResponse({"ok": True})
+        response.set_cookie(auth.COOKIE, token, max_age=auth.TTL, httponly=True,
+                            secure=request.state.secure, samesite="strict")
+        return response
+
+    @app.post("/api/logout")
+    def logout(request: Request):
+        with control.admin.lock:
+            control.admin.sessions.pop(request.cookies.get(auth.COOKIE), None)
+        response = JSONResponse({"ok": True})
+        response.delete_cookie(auth.COOKIE)
+        return response
+
+    backups.install(app, control)
 
     @app.get("/favicon.ico")
     def favicon():

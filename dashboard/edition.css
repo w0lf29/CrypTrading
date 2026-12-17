@@ -262,3 +262,22 @@
 .notificationform legend {padding-right:10px;font-weight:600}
 .notificationform .destinationActions {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .notificationform .destinationActions button {display:flex;gap:6px;align-items:center;color:var(--accent);font-size:14px}
+
+.access {display:grid;min-height:100dvh;place-items:center;background:var(--bg);color:var(--white);margin:0;padding:24px}
+.access form {width:min(100%,400px);display:grid;gap:20px;min-width:0}
+.accessbrand {display:flex;align-items:center;font:500 30px var(--display);gap:8px;border-bottom:1px solid var(--line);padding-bottom:18px}
+.accessbrand button {margin-left:auto;font:14px Inter,sans-serif}
+.access h1 {font:500 32px/1.1 var(--display);letter-spacing:-.03em}
+.access label {display:grid;gap:8px;font-size:14px}
+.access input,.backups input[type=number] {padding:10px;border:1px solid var(--edge);color:var(--white);background:var(--panel);min-width:0;font-size:16px}
+.access summary,.accessbrand button,.backups a,.snapshot button {color:var(--accent);cursor:pointer}
+.access code {overflow-wrap:anywhere}
+.access :is(details,p),.backups {font-size:14px;line-height:1.55}
+.access [role=alert],.backups [role=alert] {color:var(--rose)}
+.backups .card,.backups form {display:grid;gap:18px;align-content:start;min-width:0}
+.backups input {max-width:100%}
+.backups label {display:flex;gap:10px;align-items:center}
+.backups .primary {justify-self:start}
+.backups .sessiontools {margin-top:0}
+.snapshot {display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.snapshot span {margin-right:auto}
