@@ -503,5 +503,17 @@
   "Enregistrement effectué.": "Saved.",
   "Archive invalide ou provenant d’une autre instance.": "Invalid archive or created on another instance.",
   "Archive trop volumineuse.": "Archive too large.",
-  "Positions": "Positions"
+  "Positions": "Positions",
+  "Rapport de simulation illisible.": "Could not read the simulation report.",
+  "Simulation indépendante": "Independent simulation",
+  "Rapport reçu": "Report received",
+  "Dernier rapport périmé": "Stale report",
+  "Résultat réalisé": "Realized P&L",
+  "Clôture": "Close",
+  "Signal": "Signal",
+  "Aucune position": "No position",
+  "Dernières ventes · 30 jours": "Latest sales · 30 days",
+  "Un signal ne confirme pas une exécution. La pause de la session ne contrôle pas ce bot.": "A signal does not confirm execution. Pausing the session does not pause this bot.",
+  "Fonctionnement du bot": "How the bot works",
+  "Voir le suivi": "View status"
 }

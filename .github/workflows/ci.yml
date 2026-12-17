@@ -24,8 +24,9 @@ jobs:
         run: uv run --frozen python -m unittest discover
       - name: Validate Compose and build the container
         run: |
-          docker compose --profile campaign config --quiet
-          docker compose build dashboard
+          docker compose --profile campaign --profile freqtrade config --quiet
+          docker compose --profile freqtrade build dashboard freqtrade
+          docker compose --profile freqtrade run --rm --no-deps -T --entrypoint python freqtrade < tests/freqtrade_smoke.py
           docker compose run --rm --no-deps -T dashboard python -m cryptrading replay examples/demo.jsonl
 
   release:

@@ -65,3 +65,28 @@ Après la sauvegarde, actualise les sources puis lance `docker compose up -d --b
 ### Campagne supervisée facultative
 
 Après avoir enregistré la clé OpenRouter, lance `docker compose --profile campaign up -d --build` pour ajouter une campagne BTC + ETH en EUR. Elle utilise la stratégie Croisement avec une durée initiale de 30 jours. Ses bilans et incidents apparaissent dans le tableau de bord. Utilise ce même profil pour redémarrer ou mettre à jour les deux services. Après le bilan final, le conteneur de campagne reste en attente sans prendre de nouvelles décisions. L’arrêt depuis les paramètres est définitif. Redémarrer le conteneur laisse la campagne clôturée. Crée une nouvelle session pour une autre expérience.
+
+## Freqtrade en simulation
+<!-- chapter: freqtrade -->
+
+Le profil facultatif `freqtrade` démarre un seul bot indépendant sur les marchés au comptant BTC/EUR et ETH/EUR de Kraken. Il ne demande aucune clé d’exchange. Aucun port de contrôle n’est publié. Le tableau de bord lit un rapport JSON partagé en lecture seule. La base du bot reste dans le volume distinct `bot_data`.
+
+Depuis le dossier du projet, lance les services et vérifie les journaux.
+
+```sh
+docker compose --profile freqtrade up -d --build
+docker compose logs --tail 40 freqtrade
+```
+
+Dans **Services → Freqtrade**, vérifie l’heure du rapport et la dernière clôture de chaque paire. Un lien depuis **Sessions** ouvre le même suivi. Le bloc apparaît au premier rapport et reste visible si le bot s’arrête. Après 90 secondes sans mise à jour, les montants sont ceux du dernier relevé et les signaux sont masqués. Une clôture horaire manquante rend le signal indisponible.
+
+### Lire les résultats
+
+- Le bot démarre avec 1 000 € fictifs, engage 50 € par entrée et peut détenir deux positions. Stop simulé à 4 % sous le prix d’entrée et frais simulés de 0,40 % par côté.
+- Chaque heure, la stratégie Croisement utilise les mêmes règles techniques que CrypTrading sur 203 bougies clôturées. Freqtrade gère les exécutions simulées. Un signal de vente sans position ne produit aucune transaction.
+- Le disponible correspond aux euros libres. Le résultat réalisé cumule les positions clôturées depuis le démarrage de cette base. Les cinq dernières ventes des 30 derniers jours sont affichées. Les plus-values latentes sont exclues du résultat réalisé.
+- Les limites de risque des sessions, les filtres IA et les actualités ne s’appliquent pas au bot. Son capital et ses résultats sont séparés du classement des cinq portefeuilles.
+
+### Arrêt et reprise
+
+Les commandes de pause et d’arrêt de CrypTrading modifient uniquement la session sélectionnée. Pour interrompre le bot, utilise `docker compose --profile freqtrade stop freqtrade`. Pour le relancer, utilise `docker compose --profile freqtrade up -d freqtrade`. Les stops simulés cessent durant l’arrêt. Conserve le même nom de projet et le volume `bot_data` pour retrouver les positions. Ce volume est exclu des sauvegardes des sessions CrypTrading et de l’archive de `/app/data`. Sauvegarde-le séparément après avoir arrêté le bot.

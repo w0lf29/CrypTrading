@@ -281,3 +281,18 @@
 .backups .sessiontools {margin-top:0}
 .snapshot {display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid var(--line);padding-top:12px}
 .snapshot span {margin-right:auto}
+
+.ftMetrics,.ftMarket {display:grid;align-items:center;gap:12px;padding:18px var(--pad);border-top:1px solid var(--line);margin:0}
+.ftMetrics {grid-template-columns:repeat(3,minmax(0,1fr))}
+.ftMetrics dt,.ftMarket small {font-size:12px;color:var(--gray);display:block}
+.ftMetrics dd {font:500 clamp(20px,2.4vw,36px) var(--display);margin:8px 0 0;overflow-wrap:anywhere}
+.ftMarket {grid-template-columns:1fr 1.5fr 1fr 1.4fr;font-size:14px}
+.ftMarket small {margin-top:5px}
+.ftPanel .fine {padding-top:12px}
+.ftPanel a {color:var(--accent)}
+@media(max-width:680px){
+  .ftMarket {grid-template-columns:1fr 1.3fr;font-size:13px}
+  .ftMetrics {grid-template-columns:1fr}
+  .ftMetrics div {display:flex;align-items:baseline;justify-content:space-between}
+  .ftMetrics dd {margin:0}
+}

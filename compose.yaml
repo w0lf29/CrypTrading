@@ -17,6 +17,9 @@ x-runtime: &runtime
 services:
   dashboard:
     <<: *runtime
+    volumes:
+      - simulation:/app/data
+      - bot_report:/report:ro
     ports:
       - "127.0.0.1:8766:8766"
     healthcheck:
@@ -33,5 +36,24 @@ services:
       dashboard:
         condition: service_healthy
 
+  freqtrade:
+    profiles: [freqtrade]
+    build:
+      context: .
+      dockerfile: integrations/freqtrade/Dockerfile
+    init: true
+    restart: unless-stopped
+    mem_limit: 768m
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - bot_data:/freqtrade/user_data
+      - bot_report:/report
+    logging:
+      driver: local
+
 volumes:
+  bot_data:
+  bot_report:
   simulation:

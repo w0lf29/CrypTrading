@@ -31,7 +31,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import auth, backups, notifications, insights, sources as registry, bridge, feeds, multi, monitor, news, openai_provider, openrouter_provider
+from . import auth, backups, freqtrade, notifications, insights, sources as registry, bridge, feeds, multi, monitor, news, openai_provider, openrouter_provider
 from . import universe as baskets
 from .monitor import read_db
 from .engine import PAIRS, PROFILES, Settings, encode
@@ -41,7 +41,7 @@ from .report_language import english_report
 from .strategy import STRATEGIES
 from .tailnet import Tailnet
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 STATIC = Path(__file__).with_name("static")
 Strategy = Literal["cassure", "croisement"]
 PROXY_CLIENT_NETWORKS = tuple(map(ip_network, (
@@ -335,7 +335,7 @@ class Control:
                 timing = monitor.manual_schedule(folder)
                 end = monitor.manual_end(folder)
                 timing.update(end=end,expired=end is not None and now>=end)
-        return dict(version=VERSION, archived=archived, timing=timing, key=key, sessions=sessions, mode=mode, modes=modes,
+        return dict(version=VERSION, freqtrade=freqtrade.status(), archived=archived, timing=timing, key=key, sessions=sessions, mode=mode, modes=modes,
                     names={k:self.display_name(v) for k,v in folders.items()},
                     baskets=baskets_by_key,currency=next(iter(universe or PAIRS)).split("/")[1],
                     multi_available=modes.get("multidevises/croisement") == "multi",

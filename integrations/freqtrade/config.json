@@ -1,0 +1,23 @@
+{
+  "bot_name": "CrypTradingCross",
+  "dry_run": true,
+  "dry_run_wallet": 1000,
+  "trading_mode": "spot",
+  "timeframe": "1h",
+  "stake_currency": "EUR",
+  "stake_amount": 50,
+  "max_open_trades": 2,
+  "fee": 0.004,
+  "exchange": {
+    "name": "kraken",
+    "pair_whitelist": ["BTC/EUR", "ETH/EUR"],
+    "pair_blacklist": [],
+    "ccxt_config": {"enableRateLimit": true}
+  },
+  "pairlists": [{"method": "StaticPairList"}],
+  "entry_pricing": {"price_side": "other", "use_order_book": true, "order_book_top": 1},
+  "exit_pricing": {"price_side": "other", "use_order_book": true, "order_book_top": 1},
+  "order_types": {"entry": "market", "exit": "market", "stoploss": "market", "stoploss_on_exchange": false},
+  "initial_state": "running",
+  "internals": {"process_throttle_secs": 10}
+}

@@ -1237,6 +1237,38 @@ function SourceManager({state,refresh}){
     {remove&&<Modal close={()=>confirm(null)}><h2>{t("Supprimer")} {remove.name} ?</h2><p>{t("Les titres déjà enregistrés resteront archivés.")}</p><div className="dialogactions"><button onClick={()=>confirm(null)}>{t("Annuler")}</button><button className="red" onClick={()=>{save(remove,"delete");confirm(null)}}>{t("Supprimer")}</button></div></Modal>}
   </div>
 }
+function FreqtradeStatus({data}){
+  if(!data)return null;
+  if(data.error)return <section className="card"><Head title="Freqtrade"/><p className="fine">{t("Rapport de simulation illisible.")}</p></section>;
+  const labels={achat:t("Achat"),vente:t("Vente"),wait:t("Attente"),unavailable:t("Données indisponibles")};
+  return <section className="card ftPanel">
+    <Head title="Freqtrade" hint={"Kraken · "+t("Simulation indépendante")}/>
+    <div className="service">
+      <b>{t("Croisement")} · 1 h · {data.version}</b>
+      <span className={data.fresh?"green":"amber"}>{data.fresh?t("Rapport reçu"):t("Dernier rapport périmé")} · {dateTime(data.updated)}</span>
+    </div>
+    <dl className="ftMetrics">
+      <div><dt>{t("Capital initial")}</dt><dd>{money(data.initial,2)}</dd></div>
+      <div><dt>{t("Disponible")}</dt><dd>{money(data.cash,2)}</dd></div>
+      <div><dt>{t("Résultat réalisé")}</dt><dd className={color(data.realized)}>{money(data.realized,2)}</dd></div>
+    </dl>
+    {data.markets.map(m=>{
+      const position=data.positions.find(p=>p.pair===m.pair);
+      return <div key={m.pair} className="ftMarket">
+        <b>{m.pair}</b>
+        <span>{t("Clôture")} · {m.close==null?"—":money(m.close,2)}<small>{m.hour?dateTime(m.hour):"—"}</small></span>
+        <span>{t("Signal")} · {data.fresh?labels[m.signal]:"—"}</span>
+        <span>{position?<>{enUI?"Stake":"Mise"} · {money(position.stake,2)}<small>{t("Entrée")} · {money(position.price,2)}</small><small>{dateTime(position.since)}</small></>:t("Aucune position")}</span>
+      </div>
+    })}
+    {!!data.closed.length&&<>
+      <Head title={t("Dernières ventes · 30 jours")}/>
+      {data.closed.map((sale,i)=><div className="service" key={i}><b>{sale.pair}</b><span>{dateTime(sale.ts)}</span><strong className={color(sale.profit)}>{money(sale.profit,2)}</strong></div>)}
+    </>}
+    <p className="fine">{t("Un signal ne confirme pas une exécution. La pause de la session ne contrôle pas ce bot.")} <a href="#documentation/freqtrade">{t("Fonctionnement du bot")}</a></p>
+  </section>
+}
+
 function ServiceStatus({state}){
   const r=state.relay,n=state.news;
   const fresh=state.pairs.filter(p=>state.quotes[p]&&state.now-state.quotes[p].timestamp<=+state.settings.max_age_seconds);
@@ -2154,6 +2186,7 @@ function SessionManager({state,go,refresh,notify,manage,reload}) {
   }
   return <div className="stack">
     <div className="helpbar"><a href="#documentation/sessions"><BookOpen size={16}/>{t("Guide des sessions")}</a></div>
+    {state.freqtrade&&<section className="card"><Head title="Freqtrade" hint={"Kraken · "+t("Simulation indépendante")} action={t("Voir le suivi")} onClick={()=>go("services")}/></section>}
     {Object.entries(modes).map(([id,title])=><section className="card sessionlist" key={id}>
       <Head title={title} hint={(id==="duo"?2:"1–24")+(language==="en"?" assets":" actifs")} action={t("Nouvelle session")} onClick={()=>go("parametres",id)}/>
       {state.sessions.filter(k=>state.modes[k]===id).map(k=><div className="sessionrow" key={k}>
@@ -2633,7 +2666,7 @@ function App() {
           {page === "comparateur" && <Comparison state={state} key={state.key}/>}
           {page === "sessions" && <SessionManager reload={load} manage={async k=>{if(k===state.key || await load(k,true))go("parametres","risk")}} state={state} go={go} refresh={()=>load(state.key,true)} notify={setToast}/>}
           {page === "documentation" && <Guide topic={section} margin={fmt(state.margin)}/> }
-          {page === "services" && <ServiceStatus state={state}/>}
+          {page === "services" && <><FreqtradeStatus data={state.freqtrade}/><ServiceStatus state={state}/></>}
           {page === "parametres" && <>
             <div className="settingtabs">
               <button aria-pressed={section==="general"} onClick={()=>go("parametres","general")}><Settings size={17}/>{t("Général")}</button>

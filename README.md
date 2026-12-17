@@ -30,11 +30,15 @@ docker compose logs -f dashboard
 
 The first start downloads Kraken data and trains the baseline model on CPU. Open [the dashboard](http://127.0.0.1:8766/) when the server is ready. Run `docker compose exec dashboard cat data/setup-code` once to retrieve your private setup code. Create the administrator password, then save an OpenRouter key in **Settings → Artificial intelligence**, create a session and select **Start**. Ollama is optional. The dashboard binds to loopback and requires administrator sign-in.
 
+Run an optional [Freqtrade simulation](docs/docker.en.md#freqtrade-simulation) alongside the dashboard.
+
 ## Français
 
 Compare cinq portefeuilles fictifs sur les marchés au comptant de Kraken. Choisis BTC et ETH ou un panier de 1 à 24 actifs en EUR ou USD. Consulte les motifs de chaque décision et compare les résultats après frais simulés. Aucune clé Kraken ni aucun ordre réel.
 
 Depuis la racine du dépôt, avec Docker Compose v2, lance les commandes ci-dessus. Au premier démarrage, le conteneur télécharge les cours et entraîne le modèle de référence sur processeur. Ouvre [le tableau de bord](http://127.0.0.1:8766/), récupère le code privé avec `docker compose exec dashboard cat data/setup-code` et crée le mot de passe administrateur. Enregistre une clé OpenRouter dans **Paramètres → Intelligence artificielle**, puis crée une session et clique sur **Démarrer**. Ollama est facultatif. Le tableau de bord écoute sur la boucle locale et exige une connexion administrateur.
+
+Un [bot Freqtrade en simulation](docs/docker.fr.md#freqtrade-en-simulation) peut fonctionner en parallèle du tableau de bord.
 
 ## Development
 

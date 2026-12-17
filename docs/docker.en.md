@@ -65,3 +65,28 @@ After backing up, update the source checkout and run `docker compose up -d --bui
 ### Optional supervised campaign
 
 After saving the OpenRouter key, run `docker compose --profile campaign up -d --build` to add one supervised BTC + ETH campaign in EUR. It uses the crossover strategy and starts with a 30-day deadline. Its reports and incidents appear in the dashboard. Use the same profile when restarting or updating both services. Once the final report is complete, the campaign container waits for shutdown without making new decisions. Ending the campaign in Settings is permanent. Restarting its container leaves a completed campaign closed. Create a new session for another experiment.
+
+## Freqtrade simulation
+<!-- chapter: freqtrade -->
+
+The optional `freqtrade` profile runs one independent bot on Kraken spot markets BTC/EUR and ETH/EUR. No exchange keys are required. No control port is published. The dashboard reads a shared JSON report through a read-only mount. A separate `bot_data` volume holds the bot database.
+
+From the project directory, start the services and check the logs.
+
+```sh
+docker compose --profile freqtrade up -d --build
+docker compose logs --tail 40 freqtrade
+```
+
+Open **Services → Freqtrade** to check the report time and the last closed candle for each market. A link under **Sessions** opens the same view. The panel appears after the first report and stays visible if the bot stops. After 90 seconds without an update, amounts reflect the last snapshot and signals are hidden. Missing hourly data makes a signal unavailable.
+
+### Reading results
+
+- The bot starts with €1,000 in simulated funds and allocates €50 per entry, with two open positions at most. The simulated stop is 4% below entry. Simulated fees are 0.40% per side.
+- Each hour, Crossover uses the same technical rules as CrypTrading on 203 closed candles. Freqtrade simulates fills. A sell signal without a position does not create a transaction.
+- Available cash reflects free euros. Realized P&L covers closed positions since this database was created. The panel lists the latest five sales in the past 30 days. Unrealized gains and losses are excluded.
+- Session risk limits, AI filters and news do not apply to the bot. Its capital and results remain separate from the five-portfolio ranking.
+
+### Stop and resume
+
+The CrypTrading pause and stop buttons apply only to the selected session. Stop the bot with `docker compose --profile freqtrade stop freqtrade`. Resume with `docker compose --profile freqtrade up -d freqtrade`. Simulated stops are inactive during downtime. Keep the same project name and the `bot_data` volume to retain positions. CrypTrading session backups and the `/app/data` archive exclude this volume. Back it up separately while the bot is stopped.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- Run an optional Freqtrade dry-run bot on Kraken BTC/EUR and ETH/EUR with the shared hourly crossover strategy.
+- Show a read-only report under Services with candle times, signals, cash, positions and realized results. Keep bot storage and capital separate from dashboard sessions.
+
 ## 0.9.0
 
 - Require administrator sign-in. On first access, retrieve the one-time setup code with `docker compose exec dashboard cat data/setup-code` and choose a password.
