@@ -2,6 +2,21 @@
 
 [English guide](docs/guide.en.md) · [Docker in English](docs/docker.en.md) · [Guide en français](docs/guide.fr.md) · [Docker en français](docs/docker.fr.md)
 
+![CrypTrading overview with Bitcoin and Ethereum quotes and a 24-hour BTC/EUR chart](docs/images/overview-en.png)
+
+*English interface with simulated data · Interface en anglais avec données fictives*
+
+<details>
+<summary>Portfolio results and mobile view · Résultats des portefeuilles et vue mobile</summary>
+
+![Net returns, fees and equity history for all five simulated portfolios in dark mode](docs/images/portfolios-en.png)
+
+<p align="center">
+  <img src="docs/images/candles-en.png" width="320" alt="Mobile dashboard showing hourly BTC/EUR candlesticks and trading volume in dark mode">
+</p>
+
+</details>
+
 ## English
 
 Compare five simulated portfolios on public Kraken spot markets. Choose BTC and ETH or a basket of up to 24 assets in EUR or USD. Inspect each decision and compare results after simulated trading costs. No exchange credentials or real orders are involved.
