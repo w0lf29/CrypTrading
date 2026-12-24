@@ -5,7 +5,7 @@ description = "Simulation locale sur les marchés publics de Kraken"
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "websockets>=15,<16",
-    "pyarrow>=20,<25",
+    "pyarrow>=20,<28",
     "certifi>=2025.1.31",
     "numpy>=2.2,<3",
     "fastapi>=0.115,<1",
