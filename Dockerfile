@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS ui
+FROM node:26-bookworm-slim AS ui
 WORKDIR /build/dashboard
 COPY dashboard/package*.json ./
 RUN npm ci --no-audit --no-fund
